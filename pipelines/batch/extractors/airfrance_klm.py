@@ -16,6 +16,7 @@ from shared.config import (
 
 from shared.logger import get_logger
 from shared.afklm_http import afklm_get
+from shared.exceptions import NoDataError, OutOfRangeError
 
 logger = get_logger(__name__)
 
@@ -68,14 +69,75 @@ class AirFranceKLM:
                 if response.status_code == 200:
                     return response.json()
 
+                if response.status_code in (404, 416):
+
+                    try:
+                        payload = response.json()
+
+                        errors = payload.get("errors", [])
+
+                        error_names = {
+                            error.get("name")
+                            for error in errors
+                            if isinstance(error, dict)
+                        }
+
+                    except (ValueError, AttributeError, TypeError):
+                        error_names = set()
+
+                    if (
+                        response.status_code == 404
+                        and "FLIGHT NOT FOUND" in error_names
+                        and params.get("pageNumber", 0) == 0
+                    ):
+                        raise NoDataError(
+                            "Aucun vol disponible pour cette requête"
+                        )
+
+                    if (
+                        response.status_code == 416
+                        and "INVALID RANGE" in error_names
+                    ):
+                        raise OutOfRangeError(
+                            "Date hors de la période accessible"
+                        )
+
                 retryable = (500, 502, 503, 504)
 
                 if (
                     response.status_code not in retryable
                     or attempt == API_MAX_RETRIES
                 ):
+
+                    try:
+                        payload = response.json()
+
+                        errors = payload.get("errors", [])
+
+                        descriptions = [
+                            str(error.get("description", ""))
+                            for error in errors
+                            if isinstance(error, dict)
+                        ]
+
+                        message = " | ".join(descriptions)
+
+                    except (ValueError, AttributeError, TypeError):
+                        message = "Réponse API non exploitable"
+
+                    if not message:
+                        message = "Aucune description disponible"
+
+                    message = message.replace(KLM_API_KEY, "***")
+
+                    logger.error(
+                        "API AF-KLM | HTTP %s | %s",
+                        response.status_code,
+                        message[:500]
+                    )
+
                     raise RuntimeError(
-                        f"HTTP {response.status_code}"
+                        f"HTTP {response.status_code} | {message[:500]}"
                     )
 
             delay = 2 ** (attempt + 1)

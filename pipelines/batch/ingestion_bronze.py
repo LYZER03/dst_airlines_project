@@ -16,6 +16,7 @@ from shared.config import AIRPORT_IATA
 from shared.database import get_mongo_db
 from shared.logger import get_logger
 from shared.quota_manager import QuotaExceeded
+from shared.exceptions import NoDataError, OutOfRangeError
 
 logger = get_logger(__name__)
 
@@ -64,6 +65,17 @@ def ingest_day(
         if run_id is None:
 
             state = tracker.collection.find_one(key) or {}
+
+            if state.get("status") in ("NO_DATA", "OUT_OF_RANGE"):
+
+                logger.warning(
+                    "SKIP | %s | %s | %s",
+                    day,
+                    direction,
+                    state.get("status")
+                )
+
+                continue
 
             if state.get("status") != "SUCCESS":
                 raise RuntimeError(
@@ -136,6 +148,22 @@ def ingest_day(
                 direction,
                 stored
             )
+            
+        except (NoDataError, OutOfRangeError) as error:
+
+            tracker.fail(
+                run_id=run_id,
+                error=error
+            )
+
+            logger.warning(
+                "Données indisponibles | %s | %s | %s",
+                day,
+                direction,
+                error
+            )
+
+            continue
 
         except QuotaExceeded as error:
 

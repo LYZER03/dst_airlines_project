@@ -8,6 +8,7 @@ from pymongo.errors import DuplicateKeyError
 from shared.database import get_mongo_db
 from shared.logger import get_logger
 from shared.quota_manager import QuotaExceeded
+from shared.exceptions import NoDataError, OutOfRangeError
 
 logger = get_logger(__name__)
 
@@ -67,7 +68,11 @@ class IngestionTracker:
         ]
 
         if force:
-            statuses.append("SUCCESS")
+            statuses.extend([
+                "SUCCESS",
+                "NO_DATA",
+                "OUT_OF_RANGE"
+            ])
 
         query = {
             **key,
@@ -155,13 +160,19 @@ class IngestionTracker:
         )
 
     def fail(self, run_id: str, error: Exception):
-        """Enregistre la cause de l'interruption."""
+        """Enregistre le statut selon la nature de l'erreur."""
 
-        status = (
-            "QUOTA_EXCEEDED"
-            if isinstance(error, QuotaExceeded)
-            else "FAILED"
-        )
+        if isinstance(error, QuotaExceeded):
+            status = "QUOTA_EXCEEDED"
+
+        elif isinstance(error, NoDataError):
+            status = "NO_DATA"
+
+        elif isinstance(error, OutOfRangeError):
+            status = "OUT_OF_RANGE"
+
+        else:
+            status = "FAILED"
 
         self._finish(
             run_id,
@@ -170,7 +181,7 @@ class IngestionTracker:
                 "error_message": type(error).__name__
             }
         )
-
+        
     def _finish(
         self,
         run_id: str,
