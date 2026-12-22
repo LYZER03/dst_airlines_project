@@ -3,13 +3,24 @@ version: '3.8'
 services:
   # notre BDD principale
   mongodb:
-    image: mongo:latest
+    image: mongo:8.2.6
     container_name: dst_mongodb
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongodb_data:/data/db
     restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   # Une interface web pour voir nos bases (optionnelle mais génial)
   mongo-express:
@@ -77,6 +88,6 @@ services:
 
 volumes:
   mongodb_data:
-    name: dst_mongodb_data
+    name: ${MONGO_VOLUME_NAME:-dst_mongodb_data}
   postgres_data:
     name: dst_postgres_data
