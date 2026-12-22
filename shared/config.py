@@ -32,3 +32,53 @@ MONGO_PORT = os.getenv("MONGO_PORT", "27017")
 MONGO_URI = os.getenv("MONGO_URI") or f"mongodb://{MONGO_HOST}:{MONGO_PORT}"
 KAFKA_SERVERS = os.getenv("KAFKA_SERVERS", "localhost:9092").split(",")
 PREDICTION_URL = os.getenv("PREDICTION_URL", "http://localhost:8000/predict")
+
+# ==========================================
+# API CONFIGURATION
+# ==========================================
+
+OPENSKY_CLIENT_ID = os.getenv("OPENSKY_CLIENT_ID")
+OPENSKY_CLIENT_SECRET = os.getenv("OPENSKY_CLIENT_SECRET")
+
+AFKLM_REQUEST_INTERVAL = float(
+    os.getenv("AFKLM_REQUEST_INTERVAL", "1.2")
+)
+
+OPENSKY_REQUEST_INTERVAL = float(
+    os.getenv("OPENSKY_REQUEST_INTERVAL", "3")
+)
+
+OPENMETEO_REQUEST_INTERVAL = float(
+    os.getenv("OPENMETEO_REQUEST_INTERVAL", "1")
+)
+
+# ==========================================
+# AIR FRANCE - KLM
+# ==========================================
+
+KLM_API_KEY = os.getenv("KLMAIRFRANCE_API_KEY")
+
+AFKLM_BASE_URL = (
+    "https://api.airfranceklm.com/opendata/flightstatus"
+)
+
+AFKLM_REQUEST_INTERVAL = float(
+    os.getenv("AFKLM_REQUEST_INTERVAL", "2")
+)
+
+# ==========================================
+# API
+# ==========================================
+
+API_TIMEOUT = int(os.getenv("API_TIMEOUT", "30"))
+API_MAX_RETRIES = int(os.getenv("API_MAX_RETRIES", "3"))
+
+# ==========================================
+# BUSINESS PARAMETERS
+# ==========================================
+
+AIRPORT_IATA = os.getenv("AIRPORT_IATA", "CDG")
+AIRPORT_ICAO = os.getenv("AIRPORT_ICAO", "LFPG")
+
+AIRLINE_IATA = os.getenv("AIRLINE_IATA", "AF")
+AIRLINE_ICAO = os.getenv("AIRLINE_ICAO", "AFR")
