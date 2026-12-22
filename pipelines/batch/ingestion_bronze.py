@@ -1,10 +1,11 @@
-"""Pipeline d'ingestion Bronze de DST Airlines."""
+"""Pipeline Bronze avec suivi des exécutions et backfill."""
 
 import argparse
 
-from datetime import date
+from datetime import date, timedelta
 
 from pipelines.batch.extractors.airfrance_klm import AirFranceKLM
+from pipelines.batch.ingestion_tracker import IngestionTracker
 
 from pipelines.batch.loaders.mongo_loader import (
     create_unique_index,
@@ -18,7 +19,6 @@ from shared.logger import get_logger
 
 logger = get_logger(__name__)
 
-
 COLLECTION = "bronze_schedules"
 
 UNIQUE_FIELDS = [
@@ -30,94 +30,214 @@ UNIQUE_FIELDS = [
 ]
 
 
-def ingest_airfrance_klm(day: str):
-    """Ingestion des départs et arrivées Air France."""
+def ingest_day(
+    day: str,
+    extractor: AirFranceKLM,
+    tracker: IngestionTracker,
+    force: bool = False
+):
+    """Traite les arrivées et les départs d'une journée."""
 
-    logger.info("===== INGESTION BRONZE AF-KLM =====")
+    collection = get_mongo_db()[COLLECTION]
+
+    logger.info("=" * 60)
     logger.info("Date cible : %s", day)
 
-    extractor = AirFranceKLM()
+    for direction in ("arrival", "departure"):
 
+        key = {
+            "source": "airfrance_klm",
+            "airport": AIRPORT_IATA,
+            "direction": direction,
+            "target_date_str": day
+        }
+
+        # Vérification du statut de l'ingestion
+        run_id = tracker.start(
+            source="airfrance_klm",
+            airport=AIRPORT_IATA,
+            direction=direction,
+            day=day,
+            force=force
+        )
+
+        if run_id is None:
+
+            state = tracker.collection.find_one(key) or {}
+
+            if state.get("status") != "SUCCESS":
+                raise RuntimeError(
+                    f"{day} | {direction} : "
+                    "extraction en cours ou état inconnu"
+                )
+
+            stored = collection.count_documents(key)
+
+            if stored != state.get("stored_records"):
+                raise RuntimeError(
+                    f"{day} | {direction} : "
+                    "incohérence entre logs et MongoDB"
+                )
+
+            logger.info(
+                "SKIP | %s | %s | %s documents",
+                day,
+                direction,
+                stored
+            )
+
+            continue
+
+        try:
+
+            # 1. Extraction API
+            flights = extractor.fetch_day(
+                day=day,
+                direction=direction
+            )
+
+            if not flights:
+                raise ValueError(
+                    f"{day} | {direction} : réponse vide"
+                )
+
+            # 2. Construction des documents Bronze
+            documents = [
+                {
+                    **key,
+                    "flight_id": flight["id"],
+                    "raw_data": flight
+                }
+                for flight in flights
+            ]
+
+            # 3. Chargement MongoDB
+            stats = bulk_upsert(
+                collection_name=COLLECTION,
+                documents=documents,
+                unique_fields=UNIQUE_FIELDS
+            )
+
+            # 4. Contrôle de complétude
+            stored = collection.count_documents(key)
+
+            # 5. Enregistrement du succès
+            tracker.success(
+                run_id=run_id,
+                extracted=len(documents),
+                inserted=stats["inserted"],
+                modified=stats["modified"],
+                stored=stored
+            )
+
+            logger.info(
+                "SUCCESS | %s | %s | %s documents",
+                day,
+                direction,
+                stored
+            )
+
+        except Exception as error:
+
+            try:
+                tracker.fail(
+                    run_id=run_id,
+                    error=error
+                )
+
+            except Exception:
+                logger.exception(
+                    "Impossible de journaliser l'échec"
+                )
+
+            logger.error(
+                "FAILED | %s | %s | %s",
+                day,
+                direction,
+                type(error).__name__
+            )
+
+            raise
+
+
+def main():
+    """Point d'entrée du pipeline Bronze."""
+
+    parser = argparse.ArgumentParser(
+        description="Pipeline Bronze DST Airlines"
+    )
+
+    group = parser.add_mutually_exclusive_group(
+        required=True
+    )
+
+    group.add_argument(
+        "--date",
+        type=date.fromisoformat,
+        help="Date unique YYYY-MM-DD"
+    )
+
+    group.add_argument(
+        "--start-date",
+        type=date.fromisoformat,
+        help="Date de début YYYY-MM-DD"
+    )
+
+    parser.add_argument(
+        "--end-date",
+        type=date.fromisoformat,
+        help="Date de fin YYYY-MM-DD"
+    )
+
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Forcer une nouvelle extraction"
+    )
+
+    args = parser.parse_args()
+
+    # Validation des arguments
+    if bool(args.start_date) != bool(args.end_date):
+        parser.error(
+            "--start-date et --end-date sont obligatoires ensemble"
+        )
+
+    current_day = args.date or args.start_date
+    end_day = args.date or args.end_date
+
+    if current_day > end_day:
+        parser.error(
+            "La date de début dépasse la date de fin"
+        )
+
+    logger.info("===== DÉBUT PIPELINE BRONZE =====")
+    logger.info("Début : %s", current_day)
+    logger.info("Fin : %s", end_day)
+    logger.info("Force : %s", args.force)
+
+    # Initialisation unique pour toute la période
     create_unique_index(
         COLLECTION,
         UNIQUE_FIELDS
     )
 
-    total_extracted = 0
-    total_inserted = 0
-    total_modified = 0
+    tracker = IngestionTracker()
+    extractor = AirFranceKLM()
 
-    for direction in ["arrival", "departure"]:
+    # Traitement journalier
+    while current_day <= end_day:
 
-        logger.info("Extraction : %s", direction)
-
-        flights = extractor.fetch_day(
-            day=day,
-            direction=direction
+        ingest_day(
+            day=current_day.isoformat(),
+            extractor=extractor,
+            tracker=tracker,
+            force=args.force
         )
 
-        documents = [
-            {
-                "source": "airfrance_klm",
-                "airport": AIRPORT_IATA,
-                "direction": direction,
-                "target_date_str": day,
-                "flight_id": flight["id"],
-                "raw_data": flight
-            }
-            for flight in flights
-        ]
+        current_day += timedelta(days=1)
 
-        stats = bulk_upsert(
-            collection_name=COLLECTION,
-            documents=documents,
-            unique_fields=UNIQUE_FIELDS
-        )
-
-        total_extracted += len(documents)
-        total_inserted += stats["inserted"]
-        total_modified += stats["modified"]
-
-    db = get_mongo_db()
-
-    total_stored = db[COLLECTION].count_documents({
-        "source": "airfrance_klm",
-        "airport": AIRPORT_IATA,
-        "target_date_str": day
-    })
-
-    logger.info("===== BILAN INGESTION =====")
-
-    logger.info("Documents extraits : %s", total_extracted)
-    logger.info("Documents insérés : %s", total_inserted)
-    logger.info("Documents modifiés : %s", total_modified)
-    logger.info("Documents en base : %s", total_stored)
-
-    if total_stored != total_extracted:
-        raise ValueError(
-            "Incohérence entre extraction et stockage MongoDB"
-        )
-
-    logger.info("Ingestion Bronze terminée avec succès")
-
-
-def main():
-
-    parser = argparse.ArgumentParser(
-        description="Ingestion Bronze DST Airlines"
-    )
-
-    parser.add_argument(
-        "--date",
-        required=True,
-        help="Date cible au format YYYY-MM-DD"
-    )
-
-    args = parser.parse_args()
-
-    day = date.fromisoformat(args.date).isoformat()
-
-    ingest_airfrance_klm(day)
+    logger.info("===== FIN PIPELINE BRONZE =====")
 
 
 if __name__ == "__main__":
