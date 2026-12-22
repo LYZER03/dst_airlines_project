@@ -4,3 +4,12 @@ __pycache__/
 .env
 *.pkl
 mlruns/
+.venv/
+.env.*
+!.env.example
+*.pem
+*.db
+*.log
+mlartifacts/
+ml/ml_*.png
+.pytest_cache/

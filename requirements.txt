@@ -9,8 +9,7 @@ dbt-postgres
 pyspark
 
 # --- API et Web ---
-fastapi
-uvicorn
+-r services/backend/requirements.txt
 
 # --- Dashboarding ---
 dash
@@ -21,3 +20,9 @@ scikit-learn
 mlflow
 xgboost
 jupyterlab
+dash-bootstrap-components
+kafka-python
+joblib
+numpy
+scipy
+matplotlib

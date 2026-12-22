@@ -1,71 +1,89 @@
-# DST Airlines - Système de Prédiction des Retards de Vols
+# DST Airlines
 
-Bienvenue sur le dépôt du projet DST Airlines.
-Ce projet de bout en bout (Data Engineering & MLOps) vise à prédire les retards de vols en combinant des données historiques (Batch) et des flux de données en temps réel (Streaming).
+Projet de certification Data Engineer pour l’analyse et la prédiction des retards de vols. La carte Next.js simule 18 vols européens. Le tableau de bord Dash explore les données historiques et les prédictions du pipeline. Les deux interfaces fonctionnent indépendamment.
 
-# Fonctionnalités Principales
+## Lancer la carte
 
-- ETL Batch : Nettoyage et agrégation des données historiques dans PostgreSQL.
-- Machine Learning : Entraînement d'un modèle XGBoost de classification (suivi avec MLflow).
-- Streaming Temps Réel : Ingestion de vols simulés via Apache Kafka.
-- Microservices API : Exposition des prédictions et des données sécurisées via FastAPI.
-- Dashboarding : Interface utilisateur interactive développée avec Dash.
+Avec Node.js 22.18 ou supérieur, depuis la racine du dépôt, ouvrir un terminal dédié.
 
-# Stack Technique
-
-- Langage : Python 3.10
-- Bases de données : PostgreSQL (Données froides/Gold), MongoDB (Données chaudes/Temps réel)
-- Streaming : Apache Kafka & Zookeeper
-- Backend / API : FastAPI, Uvicorn, Pydantic, PyJWT (Authentification & Rate Limiting)
-- Machine Learning : Scikit-Learn, XGBoost, MLflow
-- Déploiement : Docker & Docker Compose
-
-# Architecture du Projet
-
-Le projet est structuré selon les standards de l'industrie (Clean Architecture / Data Engineering) :
-```
-dst_airlines_project/
-├── .github/workflows/     # CI/CD (Pipelines de test et déploiement automatique)
-├── docs/                  # Documentation et images (diagrammes, métriques)
-├── infra/                 # Scripts d'infrastructure et configurations
-├── src/                   # Code source principal du projet
-│   ├── api/               # Backend sécurisé avec FastAPI
-│   ├── dashboard/         # Interface utilisateur Dash et assets (CSS)
-│   ├── dags/              # Orchestration des pipelines (Airflow / Tâches)
-│   ├── ingestion/         # Ingestion streaming (Kafka) et batch (Bronze/Silver/Gold)
-│   └── ml_engine/         # Entraînement des modèles et tracking MLflow
-├── tests/                 # Scripts de tests unitaires et vérification de la qualité
-├── notebooks/             # Notebooks Jupyter de recherche et d'exploration
-├── .env.example           # Template des variables d'environnement
-├── docker-compose.yml     # Orchestration de l'infrastructure locale
-└── Dockerfile             # Conteneurisation de l'application
+```sh
+cd apps/web
+npm ci
+npm run dev
 ```
 
-# Sécurité de l'API (BFF)
+Ouvrir [localhost:3000](http://localhost:3000). Aucune base ni clé API n’est nécessaire. Le [guide Next.js](apps/web/README.md) décrit les tests et l’export statique. La simulation reste locale au navigateur. Pour afficher les vols réels, il faudra fournir notamment des coordonnées, un cap et un horaire d’arrivée en plus des scores du backend.
 
-L'API Backend (/api/backend.py) sert de point d'entrée unique pour le Dashboard. Elle implémente :
+## Retrouver les modules
 
-- Validation des données : Pydantic (Regex pour les emails et mots de passe forts).
-- Rate Limiting : Protection contre les attaques par force brute (SlowAPI).
-- Authentification : Utilisation de JWT (JSON Web Tokens) avec le protocole HTTPBearer.
-- RBAC (Role-Based Access Control) : Routes protégées selon le rôle (user ou admin).
+| Ancien emplacement | Nouveau chemin | Rôle |
+|---|---|---|
+| frontend | [apps/web](apps/web) | Carte Next.js et TypeScript |
+| src/dashboard | [apps/dashboard](apps/dashboard) | Analyse Dash, thème et mode démo |
+| src/api/api.py | [services/prediction](services/prediction) | FastAPI de classification, port 8000 |
+| src/api/backend.py | [services/backend](services/backend) | FastAPI avec JWT, port 8001 |
+| src/ingestion/etl_batch | [pipelines/batch](pipelines/batch) | MongoDB Bronze et Silver, PostgreSQL Gold |
+| src/ingestion/streaming_kafka | [pipelines/streaming](pipelines/streaming) | Production et consommation Kafka |
+| src/ml_engine | [ml](ml) | Entraînement, métriques, modèles et MLflow |
+| Dockerfile | [infra/jupyter](infra/jupyter) | Image des notebooks |
+| tests_utils et scripts Kafka manuels | [scripts/diagnostics](scripts/diagnostics) | Contrôles manuels pouvant contacter des services externes |
 
-# Installation et Lancement (Local)
+Les chemins et connexions sont centralisés dans [shared/config.py](shared/config.py). Les tests automatiques sont dans [tests](tests) et [apps/web/tests](apps/web/tests).
 
-1. Démarrer l'infrastructure
+## Préparer Python et les données
 
-Assurez-vous d'avoir Docker installé, puis lancez les bases de données et Kafka :
+Depuis la racine, créer un environnement Python 3.11 ou 3.12. Sous Windows PowerShell, utiliser `.venv\Scripts\Activate.ps1` pour l’activer et `Copy-Item .env.example .env` pour créer la configuration si elle n’existe pas.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp -n .env.example .env
 ```
-docker-compose up -d
+
+- Pour Dash seul, lancer `python -m apps.dashboard.main` puis ouvrir [localhost:8050](http://localhost:8050). Sans données Gold accessibles, Dash génère des exemples. Sans classifieur, il utilise une heuristique.
+- Pour Docker Compose, renseigner PG_PASSWORD, MONGO_EXPRESS_PASSWORD et JUPYTER_TOKEN dans .env puis exécuter `docker compose up -d`. Les six services sont MongoDB, Mongo Express, PostgreSQL, ZooKeeper, Kafka et Jupyter. Les ports publiés sont destinés à un environnement local isolé. Un volume PostgreSQL existant conserve ses identifiants jusqu’à leur modification en base.
+- Pour le backend, générer JWT_SECRET avec `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Définir DST_ADMIN_PASSWORD et DST_AGENT_PASSWORD pour les comptes de démonstration admin@dst.com et agent@dst.com. Utiliser au moins huit caractères avec majuscule, minuscule et chiffre. Renouveler les anciens secrets publiés. Ne jamais versionner .env.
+
+## Lancer les API
+
+Exécuter chaque commande dans son propre terminal depuis la racine, environnement Python activé.
+
+```sh
+python -m uvicorn services.prediction.main:app --port 8000
+python -m uvicorn services.backend.main:app --port 8001
 ```
 
-2. Lancer l'API Backend (Dockerisée)
-```
-cd api
-docker build -t dst_backend_api .
-docker run -p 8001:8001 dst_backend_api
+- [Documentation des prédictions](http://localhost:8000/docs) — sans ml/models/xgb_classifier.pkl, GET /health indique degraded et POST /predict est indisponible.
+- [Documentation du backend](http://localhost:8001/docs) — POST /login fournit le jeton Bearer. Pour les prédictions en direct dans Dash, renseigner BACKEND_TOKEN puis redémarrer Dash. En cas d’échec, Dash tente une lecture PostgreSQL directe.
+- Construire uniquement l’image du backend avec `docker build -f services/backend/Dockerfile -t dst-backend .`. Dans un conteneur, adapter PG_HOST et MONGO_HOST au réseau utilisé.
+
+## Alimenter le pipeline
+
+L’ingestion Bronze est vide dans cette version. Les collections MongoDB bronze_weather et bronze_flights doivent déjà être alimentées. **Silver efface le contenu de silver_flights et Gold remplace la table gold_ml_features.** Tester sur une copie des données.
+
+```sh
+python -m pipelines.batch.transform_silver
+python -m pipelines.batch.build_gold
+python -m ml.train_model
 ```
 
-L'API sera accessible sur http://localhost:8001. La documentation interactive (Swagger UI) est disponible sur http://localhost:8001/docs.
+Consulter les [instructions ML](ml/README.md) puis redémarrer l’API de prédiction et Dash. Avec Kafka, Gold et le modèle disponibles, exécuter dans deux terminaux distincts les commandes suivantes.
 
-Projet réalisé dans le cadre de la certification Data Engineer.
+```sh
+python -m pipelines.streaming.consumer
+python -m pipelines.streaming.producer
+```
+
+Le producteur combine des vols historiques et la météo Open-Meteo. Le consommateur appelle POST /predict et écrit les résultats dans PostgreSQL, table live_predictions.
+
+## Vérifier la structure
+
+```sh
+python -m compileall -q apps/dashboard services pipelines ml scripts shared tests
+python -m unittest discover -s tests
+cd apps/web
+npm test
+npm run typecheck
+npm run build
+```

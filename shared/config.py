@@ -1,0 +1,34 @@
+"""Configuration commune aux processus Python exécutés depuis le dépôt."""
+import os
+from pathlib import Path
+from urllib.parse import quote
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(ROOT / ".env")
+
+ML_DIR = ROOT / "ml"
+MODEL_DIR = ML_DIR / "models"
+CLASSIFIER_PATH = MODEL_DIR / "xgb_classifier.pkl"
+META_PATH = MODEL_DIR / "model_meta.json"
+METRICS_PATH = ML_DIR / "model_metrics.json"
+MLFLOW_URI = "sqlite:///" + (ROOT / "mlflow.db").as_posix()
+
+PG_HOST = os.getenv("PG_HOST", "localhost")
+PG_PORT = os.getenv("PG_PORT", "5432")
+PG_DB = os.getenv("PG_DB", "dst_db")
+PG_USER = quote(os.getenv("PG_USER", "dst_admin"), safe="")
+PG_PASSWORD = quote(os.getenv("PG_PASSWORD", ""), safe="")
+POSTGRES_URI = os.getenv("POSTGRES_URI") or (
+    f"postgresql://{PG_USER}:{PG_PASSWORD}@{PG_HOST}:{PG_PORT}/{PG_DB}"
+)
+if POSTGRES_URI.startswith("postgresql://"):
+    POSTGRES_URI = POSTGRES_URI.replace("postgresql://", "postgresql+psycopg2://", 1)
+
+MONGO_DB = os.getenv("MONGO_DB", "dst_airlines")
+MONGO_HOST = os.getenv("MONGO_HOST", "localhost")
+MONGO_PORT = os.getenv("MONGO_PORT", "27017")
+MONGO_URI = os.getenv("MONGO_URI") or f"mongodb://{MONGO_HOST}:{MONGO_PORT}"
+KAFKA_SERVERS = os.getenv("KAFKA_SERVERS", "localhost:9092").split(",")
+PREDICTION_URL = os.getenv("PREDICTION_URL", "http://localhost:8000/predict")

@@ -22,7 +22,7 @@ services:
       ME_CONFIG_MONGODB_SERVER: mongodb
       ME_CONFIG_MONGODB_URL: mongodb://mongodb:27017/
       ME_CONFIG_BASICAUTH_USERNAME: dst_admin
-      ME_CONFIG_BASICAUTH_PASSWORD: dst_password123
+      ME_CONFIG_BASICAUTH_PASSWORD: ${MONGO_EXPRESS_PASSWORD:?Set MONGO_EXPRESS_PASSWORD in .env}
     depends_on:
       - mongodb
 
@@ -55,23 +55,23 @@ services:
     image: postgres:16
     container_name: dst_postgres
     environment:
-      POSTGRES_USER: dst_admin 
-      POSTGRES_PASSWORD: dst_password123
-      POSTGRES_DB: dst_db
+      POSTGRES_USER: ${PG_USER:-dst_admin}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
+      POSTGRES_DB: ${PG_DB:-dst_db}
     ports:
       - "5432:5432" 
     volumes:
       - postgres_data:/var/lib/postgresql/data
   
   jupyter:
-    build: .
+    build: ./infra/jupyter
     container_name: dst_jupyter
     ports:
       - "8888:8888"
     volumes:
       - ./notebooks:/home/jovyan/work
     environment:
-      - JUPYTER_TOKEN=dst_token_2025
+      - JUPYTER_TOKEN=${JUPYTER_TOKEN:?Set JUPYTER_TOKEN in .env}
     depends_on:
       - postgres
 

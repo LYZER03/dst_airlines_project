@@ -1,0 +1,7 @@
+**
+!services/
+!services/backend/
+!services/backend/main.py
+!services/backend/requirements.txt
+!shared/
+!shared/*.py
