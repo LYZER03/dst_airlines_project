@@ -1,4 +1,3 @@
-"""Contrats vérifiables sans Docker, sans accès réseau et sans modèle entraîné."""
 import ast
 import json
 import unittest
