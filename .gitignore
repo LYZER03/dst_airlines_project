@@ -13,3 +13,7 @@ mlruns/
 mlartifacts/
 ml/ml_*.png
 .pytest_cache/
+
+notebooks/ml_*.png
+notebooks/model_metrics.json
+notebooks/models/
