@@ -8,7 +8,6 @@ import requests
 from shared.config import (
     KLM_API_KEY,
     AFKLM_BASE_URL,
-    AFKLM_REQUEST_INTERVAL,
     API_TIMEOUT,
     API_MAX_RETRIES,
     AIRPORT_IATA,
@@ -16,7 +15,7 @@ from shared.config import (
 )
 
 from shared.logger import get_logger
-
+from shared.afklm_http import afklm_get
 
 logger = get_logger(__name__)
 
@@ -35,29 +34,20 @@ class AirFranceKLM:
             "Accept-Language": "en-GB"
         }
 
-        self.interval = max(2.0, AFKLM_REQUEST_INTERVAL)
-        self.next_call = 0.0
+
 
     def _get(self, params: dict) -> dict:
-        """Exécute une requête avec gestion des erreurs temporaires."""
+        """Exécute une requête avec gestion des quotas et retries."""
 
         for attempt in range(API_MAX_RETRIES + 1):
 
-            # Respect de la limitation API
-            wait = self.next_call - time.monotonic()
-
-            if wait > 0:
-                time.sleep(wait)
-
-            self.next_call = time.monotonic() + self.interval
-
             try:
-                response = requests.get(
+
+                response = afklm_get(
                     AFKLM_BASE_URL,
                     headers=self.headers,
                     params=params,
-                    timeout=API_TIMEOUT,
-                    allow_redirects=False
+                    timeout=API_TIMEOUT
                 )
 
             except (
@@ -74,10 +64,10 @@ class AirFranceKLM:
                 )
 
             else:
+
                 if response.status_code == 200:
                     return response.json()
 
-                # Erreurs serveur temporaires
                 retryable = (500, 502, 503, 504)
 
                 if (
@@ -85,12 +75,9 @@ class AirFranceKLM:
                     or attempt == API_MAX_RETRIES
                 ):
                     raise RuntimeError(
-                        f"HTTP {response.status_code} | "
-                        f"Retry-After : "
-                        f"{response.headers.get('Retry-After')}"
+                        f"HTTP {response.status_code}"
                     )
 
-            # Temporisation exponentielle
             delay = 2 ** (attempt + 1)
 
             logger.warning(

@@ -8,6 +8,8 @@ from dotenv import load_dotenv
 
 from shared.logger import get_logger
 
+from shared.afklm_http import afklm_get
+
 load_dotenv()
 
 logger = get_logger("check_klm_pagination")
@@ -52,7 +54,7 @@ def main():
         logger.info("=" * 50)
         logger.info("Paramètres pagination : %s", pagination)
 
-        response = requests.get(
+        response = requests.afklm_get(
             BASE_URL,
             headers=HEADERS,
             params={**params, **pagination},

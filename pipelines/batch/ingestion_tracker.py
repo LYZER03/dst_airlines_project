@@ -7,7 +7,7 @@ from pymongo.errors import DuplicateKeyError
 
 from shared.database import get_mongo_db
 from shared.logger import get_logger
-
+from shared.quota_manager import QuotaExceeded
 
 logger = get_logger(__name__)
 
@@ -60,7 +60,11 @@ class IngestionTracker:
             "target_date_str": day
         }
 
-        statuses = ["FAILED", "PENDING"]
+        statuses = [
+            "FAILED",
+            "PENDING",
+            "QUOTA_EXCEEDED"
+        ]
 
         if force:
             statuses.append("SUCCESS")
@@ -151,11 +155,17 @@ class IngestionTracker:
         )
 
     def fail(self, run_id: str, error: Exception):
-        """Enregistre une extraction échouée."""
+        """Enregistre la cause de l'interruption."""
+
+        status = (
+            "QUOTA_EXCEEDED"
+            if isinstance(error, QuotaExceeded)
+            else "FAILED"
+        )
 
         self._finish(
             run_id,
-            "FAILED",
+            status,
             {
                 "error_message": type(error).__name__
             }

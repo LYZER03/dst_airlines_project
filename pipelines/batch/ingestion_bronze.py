@@ -15,7 +15,7 @@ from pipelines.batch.loaders.mongo_loader import (
 from shared.config import AIRPORT_IATA
 from shared.database import get_mongo_db
 from shared.logger import get_logger
-
+from shared.quota_manager import QuotaExceeded
 
 logger = get_logger(__name__)
 
@@ -137,6 +137,22 @@ def ingest_day(
                 stored
             )
 
+        except QuotaExceeded as error:
+
+            tracker.fail(
+                run_id=run_id,
+                error=error
+            )
+
+            logger.warning(
+                "QUOTA_EXCEEDED | %s | %s | %s",
+                day,
+                direction,
+                error
+            )
+
+            raise    
+
         except Exception as error:
 
             try:
@@ -241,4 +257,15 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+
+    try:
+        main()
+
+    except QuotaExceeded as error:
+
+        logger.warning(
+            "Pipeline suspendu : %s",
+            error
+        )
+
+        raise SystemExit(75)

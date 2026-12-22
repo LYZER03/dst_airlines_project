@@ -62,8 +62,20 @@ AFKLM_BASE_URL = (
     "https://api.airfranceklm.com/opendata/flightstatus"
 )
 
-AFKLM_REQUEST_INTERVAL = float(
-    os.getenv("AFKLM_REQUEST_INTERVAL", "2")
+# ==========================================
+# API QUOTA MANAGEMENT
+# ==========================================
+
+AFKLM_DAILY_LIMIT = int(
+    os.getenv("AFKLM_DAILY_LIMIT", "100")
+)
+
+AFKLM_DAILY_BUDGET = int(
+    os.getenv("AFKLM_DAILY_BUDGET", "88")
+)
+
+AFKLM_BACKFILL_DAYS = int(
+    os.getenv("AFKLM_BACKFILL_DAYS", "10")
 )
 
 # ==========================================
@@ -82,3 +94,4 @@ AIRPORT_ICAO = os.getenv("AIRPORT_ICAO", "LFPG")
 
 AIRLINE_IATA = os.getenv("AIRLINE_IATA", "AF")
 AIRLINE_ICAO = os.getenv("AIRLINE_ICAO", "AFR")
+

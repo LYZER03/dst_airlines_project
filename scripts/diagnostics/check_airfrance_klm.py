@@ -11,6 +11,8 @@ from dotenv import load_dotenv
 
 from shared.logger import get_logger
 
+from shared.afklm_http import afklm_get
+
 load_dotenv()
 
 logger = get_logger("check_airfrance_klm")
@@ -50,7 +52,7 @@ def check_flights(date: str, direction: str):
     logger.info("Direction : %s", direction)
 
     try:
-        response = requests.get(
+        response = requests.afklm_get(
             BASE_URL,
             headers=HEADERS,
             params=params,
