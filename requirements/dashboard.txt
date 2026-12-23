@@ -1,0 +1,4 @@
+-r model.txt
+dash
+plotly
+dash-bootstrap-components

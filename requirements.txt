@@ -1,28 +1,5 @@
-# --- Ingénierie de données ---
-pandas
-pymongo
-requests
-holidays
-pytest
-python-dotenv
-dbt-postgres
-pyspark
-
-# --- API et Web ---
--r services/backend/requirements.txt
-
-# --- Dashboarding ---
-dash
-plotly
-
-# --- Machine Learning ---
-scikit-learn
-mlflow
-xgboost
-jupyterlab
-dash-bootstrap-components
-kafka-python
-joblib
-numpy
-scipy
-matplotlib
+-r requirements/ingestion.txt
+-r requirements/streaming.txt
+-r requirements/api.txt
+-r requirements/dashboard.txt
+-r requirements/ml.txt

@@ -2,7 +2,7 @@
 
 from pipelines.batch.extractors.airfrance_klm import AirFranceKLM, flight_params
 from shared.afklm_http import afklm_get, QuotaExceeded
-from shared.config import AFKLM_BASE_URL, API_TIMEOUT, KLM_API_KEY
+from shared.config import AFKLM_BASE_URL, API_TIMEOUT
 from shared.logger import get_logger
 
 logger = get_logger(__name__)

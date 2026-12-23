@@ -1,4 +1,5 @@
 """Contrôles hors ligne. Aucune clé, base ou requête réelle nécessaire."""
+
 from datetime import date
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -48,7 +49,9 @@ class DiagnosticsTests(TestCase):
 
 class BronzeTests(TestCase):
     def setUp(self):
-        self.collection = self.enterContext(patch.object(bronze, "get_mongo_db")).return_value[bronze.COLLECTION]
+        self.collection = self.enterContext(patch.object(bronze, "get_mongo_db")).return_value[
+            bronze.COLLECTION
+        ]
         self.write = self.enterContext(patch.object(bronze, "bulk_upsert"))
         self.write.return_value = {"inserted": 1, "modified": 0}
         self.tracker = Mock()
@@ -91,8 +94,11 @@ class BronzeTests(TestCase):
         self.assertEqual(backfill.plan(db, day, day, 1), [(DAY, ["departure"])])
 
     def test_simulation(self):
-        with patch.object(backfill, "get_mongo_db") as db, patch.object(backfill, "get_quota") as quota, \
-                patch("sys.argv", ["backfill", "--start-date", DAY, "--end-date", DAY]):
+        with (
+            patch.object(backfill, "get_mongo_db") as db,
+            patch.object(backfill, "get_quota") as quota,
+            patch("sys.argv", ["backfill", "--start-date", DAY, "--end-date", DAY]),
+        ):
             db.return_value.ingestion_logs.find.return_value = []
             backfill.main()
             quota.assert_not_called()
@@ -124,7 +130,9 @@ class BronzeTests(TestCase):
     def test_restore_budget_after_failure(self):
         self.enterContext(patch.object(backfill, "get_mongo_db"))
         self.enterContext(patch.object(backfill, "plan", return_value=[(DAY, ["arrival"])]))
-        self.enterContext(patch("sys.argv", ["backfill", "--start-date", DAY, "--end-date", DAY, "--execute"]))
+        self.enterContext(
+            patch("sys.argv", ["backfill", "--start-date", DAY, "--end-date", DAY, "--execute"])
+        )
         quota = self.enterContext(patch.object(backfill, "get_quota")).return_value
         quota.budget = 88
         with patch.object(backfill, "execute_jobs", side_effect=QuotaExceeded()):

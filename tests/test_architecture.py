@@ -20,20 +20,36 @@ class ArchitectureTests(unittest.TestCase):
     def test_routes(self):
         for service, expected in {
             "prediction": {"/", "/health", "/predict"},
-            "backend": {"/", "/health", "/login", "/users/me", "/admin/logs",
-                        "/flights/alerts", "/stats/overview", "/flights/historical",
-                        "/predictions/live", "/predictions/stats", "/weather/latest"},
+            "backend": {
+                "/",
+                "/health",
+                "/login",
+                "/users/me",
+                "/admin/logs",
+                "/flights/alerts",
+                "/stats/overview",
+                "/flights/historical",
+                "/predictions/live",
+                "/predictions/stats",
+                "/weather/latest",
+            },
         }.items():
             path = config.ROOT / "services" / service / "main.py"
             tree = ast.parse(path.read_text(encoding="utf-8"))
-            routes = {node.args[0].value for node in ast.walk(tree)
-                      if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                      and isinstance(node.func.value, ast.Name) and node.func.value.id == "app"
-                      and node.func.attr in {"get", "post"}}
+            routes = {
+                node.args[0].value
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "app"
+                and node.func.attr in {"get", "post"}
+            }
             self.assertLessEqual(expected, routes)
 
     def test_pipeline_imports(self):
         from pipelines.batch import build_gold, transform_silver
         from pipelines.streaming import consumer, producer
+
         for module in (build_gold, transform_silver, consumer, producer):
             self.assertTrue(callable(module.main))

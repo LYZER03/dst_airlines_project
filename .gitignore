@@ -21,3 +21,4 @@ notebooks/models/
 
 logs/
 *.pid
+.ruff_cache/

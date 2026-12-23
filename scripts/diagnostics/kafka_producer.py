@@ -6,7 +6,6 @@ Lancement : python test_producer.py
 """
 import json
 import time
-import random
 from kafka import KafkaProducer
 
 KAFKA_TOPIC = 'live_flights_topic'

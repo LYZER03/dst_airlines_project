@@ -60,7 +60,7 @@ python -m uvicorn services.backend.main:app --port 8001
 
 ## Alimenter le pipeline
 
-L’ingestion Bronze est vide dans cette version. Les collections MongoDB bronze_weather et bronze_flights doivent déjà être alimentées. **Silver efface le contenu de silver_flights et Gold remplace la table gold_ml_features.** Tester sur une copie des données.
+Le pipeline Bronze AF-KLM alimente bronze_schedules. Les collections MongoDB bronze_weather et bronze_flights doivent déjà être alimentées. **Silver efface le contenu de silver_flights et Gold remplace la table gold_ml_features.** Tester sur une copie des données.
 
 ```sh
 python -m pipelines.batch.transform_silver
@@ -87,3 +87,25 @@ npm test
 npm run typecheck
 npm run build
 ```
+
+## Contrôles hors ligne
+
+Avec Python 3.11 ou 3.12, depuis la racine du dépôt, utiliser un environnement virtuel dédié.
+
+```sh
+python -m pip install -r requirements/dev.txt
+ruff check .
+ruff format --check tests
+python -m pytest -q
+(cd apps/web && npm test)
+```
+
+Le contrôle de formatage cible les tests pour éviter de reformater les scripts historiques.
+Les diagnostics manuels de scripts/diagnostics restent exclus de Pytest.
+Les tests web utilisent Node 22.18 ou supérieur, sans serveur Next.js.
+
+Le fichier requirements.txt installe les applications et les pipelines.
+Pour un environnement ciblé, installer uniquement le fichier correspondant dans requirements/
+(ingestion, streaming, api, dashboard, ml, notebooks ou dev).
+Le backend Docker conserve son propre manifeste autonome.
+Les anciennes expérimentations Spark et dbt demandent une installation séparée.

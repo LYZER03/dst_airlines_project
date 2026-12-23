@@ -26,7 +26,6 @@ import joblib
 import matplotlib
 matplotlib.use('Agg')  # pas d'affichage : la VM n'a pas d'environnement graphique
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
 
 from sqlalchemy import create_engine
 from sklearn.pipeline import Pipeline

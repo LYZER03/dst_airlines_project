@@ -1,0 +1,6 @@
+-r ingestion.txt
+-r streaming.txt
+-r model.txt
+matplotlib
+pytest>=8,<10
+ruff==0.17.8

@@ -128,11 +128,6 @@ def build_targets(df: pd.DataFrame) -> pd.DataFrame:
     log.info("2. Construction des cibles ML━")
 
     # Détecter les colonnes disponibles selon la source (CSV ou build_gold.py)
-    has_visibility  = any(c for c in df.columns if "visibility" in c)
-    has_wind_gusts  = any(c for c in df.columns if "wind_gust" in c or "gusts" in c)
-    has_hourly      = any(c for c in df.columns if "hourly_flight" in c or "hourly" in c)
-    has_holiday     = any(c for c in df.columns if "holiday" in c)
-    has_weekend     = any(c for c in df.columns if "weekend" in c)
 
     # Noms réels des colonnes (compatibles build_gold.py ET CSV)
     col_visibility = next((c for c in df.columns if "visibility" in c), None)
@@ -251,7 +246,7 @@ def feature_engineering(df: pd.DataFrame) -> pd.DataFrame:
     else:
         df["route_delay_rate_30d"] = df["is_delayed_sim"].mean()
 
-    log.info(f"   Features créées : cycliques, is_lvp, is_high_wind, is_peak_hour, P1 (aircraft/route)")
+    log.info("   Features créées : cycliques, is_lvp, is_high_wind, is_peak_hour, P1 (aircraft/route)")
     return df
 
 
@@ -386,7 +381,6 @@ def train_classification(X_train, y_train, X_test, y_test, preprocessor, class_w
     ])
     rf_pipe.fit(X_train, y_train)
     rf_preds  = rf_pipe.predict(X_test)
-    rf_probas = rf_pipe.predict_proba(X_test)[:, 1]
     rf_f1     = f1_score(y_test, rf_preds)
     log.info(f"   Random Forest     → F1={rf_f1:.4f} | "
              f"Précision={precision_score(y_test, rf_preds):.4f} | "
