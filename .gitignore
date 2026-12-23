@@ -25,3 +25,6 @@ logs/
 
 ml/demo_output/
 notebooks/ml/demo_output/
+
+data/exports/
+*.parquet

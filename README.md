@@ -25,7 +25,6 @@ Ouvrir [localhost:3000](http://localhost:3000). Aucune base ni clé API n’est 
 | src/ingestion/etl_batch | [pipelines/batch](pipelines/batch) | MongoDB Bronze et Silver, PostgreSQL Gold |
 | src/ingestion/streaming_kafka | [pipelines/streaming](pipelines/streaming) | Production et consommation Kafka |
 | src/ml_engine | [ml](ml) | Entraînement, métriques, modèles et MLflow |
-| Dockerfile | [infra/jupyter](infra/jupyter) | Image des notebooks |
 | tests_utils et scripts Kafka manuels | [scripts/diagnostics](scripts/diagnostics) | Contrôles manuels pouvant contacter des services externes |
 
 Les chemins et connexions sont centralisés dans [shared/config.py](shared/config.py). Les tests automatiques sont dans [tests](tests) et [apps/web/tests](apps/web/tests).
@@ -42,7 +41,7 @@ cp -n .env.example .env
 ```
 
 - Pour Dash seul, lancer `python -m apps.dashboard.main` puis ouvrir [localhost:8050](http://localhost:8050). Sans données Gold accessibles, Dash génère des exemples. Sans classifieur, il utilise une heuristique.
-- Renseigner PG_PASSWORD puis lancer `docker compose up -d --wait` pour MongoDB et PostgreSQL. Les profils `streaming`, `admin` et `notebook` ajoutent Kafka avec ZooKeeper, Mongo Express et Jupyter. Sur une VM existante, [vérifier les volumes et les profils actifs](infra/README.md) avant tout démarrage.
+- Renseigner PG_PASSWORD puis lancer `docker compose up -d --wait` pour MongoDB et PostgreSQL. Le profil `streaming` ajoute Kafka en mode KRaft. [Jupyter et export Parquet sur le PC](infra/README.md#poste-windows-et-accès-par-ssh). Sur une VM existante, [vérifier les volumes et les profils actifs](infra/README.md) avant tout démarrage.
 - Pour le backend, générer JWT_SECRET avec `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Définir DST_ADMIN_PASSWORD et DST_AGENT_PASSWORD pour les comptes de démonstration admin@dst.com et agent@dst.com. Utiliser au moins huit caractères avec majuscule, minuscule et chiffre. Renouveler les anciens secrets publiés. Ne jamais versionner .env.
 
 ## Lancer les API
@@ -106,7 +105,7 @@ Les tests web utilisent Node 22.18 ou supérieur, sans serveur Next.js.
 
 Le fichier requirements.txt installe les applications et les pipelines.
 Pour un environnement ciblé, installer uniquement le fichier correspondant dans requirements/
-(ingestion, streaming, api, dashboard, ml, notebooks ou dev).
+(ingestion, streaming, api, dashboard, ml, notebooks, export ou dev).
 Le backend Docker conserve son propre manifeste autonome.
 Les anciennes expérimentations Spark et dbt demandent une installation séparée.
 

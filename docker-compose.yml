@@ -33,66 +33,28 @@ services:
       retries: 10
       start_period: 15s
 
-  mongo-express:
-    profiles: [admin]
-    image: mongo-express:1.0.2
-    container_name: dst_mongo_express
-    restart: "on-failure:3"
-    ports:
-      - "127.0.0.1:8081:8081"
-    environment:
-      ME_CONFIG_MONGODB_URL: mongodb://mongodb:27017/
-      ME_CONFIG_BASICAUTH_ENABLED: "true"
-      ME_CONFIG_BASICAUTH_USERNAME: dst_admin
-      ME_CONFIG_BASICAUTH_PASSWORD: ${MONGO_EXPRESS_PASSWORD:-}
-    # Vérification dans le conteneur, seulement si le profil est actif.
-    command:
-      - sh
-      - -ec
-      - |
-        : "$${ME_CONFIG_BASICAUTH_PASSWORD:?Set MONGO_EXPRESS_PASSWORD in .env}"
-        exec node app
-    depends_on:
-      mongodb:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8081/',r=>process.exit(r.statusCode===401?0:1))"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-
-  zookeeper:
-    profiles: [streaming]
-    image: confluentinc/cp-zookeeper:7.4.0
-    container_name: dst_zookeeper
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "cub", "zk-ready", "localhost:2181", "5"]
-      interval: 10s
-      timeout: 10s
-      retries: 8
-      start_period: 15s
-
   kafka:
     profiles: [streaming]
-    image: confluentinc/cp-kafka:7.4.0
-    container_name: dst_kafka
+    image: confluentinc/cp-kafka:7.9.11
+    container_name: dst_kafka_kraft
     ports:
       - "127.0.0.1:9092:9092"
+    volumes:
+      - kafka_kraft_data:/var/lib/kafka/data
     environment:
-      KAFKA_BROKER_ID: 1
-      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,HOST://0.0.0.0:9092
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID:-c3MGxY_9Rwe7JtJvwH186g}
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,HOST://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093
       KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,HOST://localhost:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-    depends_on:
-      zookeeper:
-        condition: service_healthy
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "kafka:29092"]
@@ -101,37 +63,10 @@ services:
       retries: 8
       start_period: 30s
 
-  jupyter:
-    profiles: [notebook]
-    build:
-      context: .
-      dockerfile: infra/jupyter/Dockerfile
-    container_name: dst_jupyter
-    ports:
-      - "127.0.0.1:8888:8888"
-    volumes:
-      - ./notebooks:/home/jovyan/work
-    environment:
-      JUPYTER_TOKEN: ${JUPYTER_TOKEN:-}
-      PG_HOST: postgres
-      PG_PORT: "5432"
-      PG_USER: ${PG_USER:-dst_admin}
-      PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
-      PG_DB: ${PG_DB:-dst_db}
-      MONGO_HOST: mongodb
-      KAFKA_SERVERS: kafka:29092
-    depends_on:
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/login', timeout=4)"]
-      interval: 10s
-      timeout: 5s
-      retries: 8
-      start_period: 25s
-
 volumes:
   mongodb_data:
     name: ${MONGO_VOLUME_NAME:-dst_mongodb_data}
   postgres_data:
     name: dst_postgres_data
+  kafka_kraft_data:
+    name: ${KAFKA_VOLUME_NAME:-dst_kafka_kraft_data}

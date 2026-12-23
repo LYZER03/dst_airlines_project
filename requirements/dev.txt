@@ -8,3 +8,5 @@ ruff==0.17.8
 -r api.txt
 -r dashboard.txt
 httpx
+
+-r export.txt
