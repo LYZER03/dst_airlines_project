@@ -47,7 +47,7 @@ Ne pas utiliser `--remove-orphans`.
    docker volume ls --format '{{.Name}}'
    ```
 
-2. Suspendre les producteurs, laisser les consommateurs finir, vérifier le retard de chaque groupe puis arrêter les consommateurs. Sauvegarder Kafka et ZooKeeper et vérifier la restauration. Si des messages, configurations ou offsets doivent être transférés, suspendre la bascule et préparer leur migration.
+2. Suspendre les producteurs, laisser les consommateurs finir et vérifier le retard de chaque groupe. Le consommateur du dépôt utilise `auto_offset_reset="latest"` sans `group_id` explicite. Une liste de groupes vide ne prouve donc pas que tous les vols ont été traités. Rapprocher les derniers envois des journaux du consommateur et de la table `live_predictions` avant son arrêt. Sauvegarder Kafka et ZooKeeper et vérifier la restauration. Si des messages, configurations ou offsets doivent être transférés, suspendre la bascule et préparer leur migration.
 3. Seulement si un cluster neuf convient, confirmer que le nom de volume KRaft est libre et distinct de tous les anciens volumes. Arrêter le broker puis ZooKeeper dans l’ancien projet sans les supprimer. Depuis la nouvelle révision, lancer uniquement Kafka dans un projet séparé.
 
    ```bash
@@ -55,7 +55,7 @@ Ne pas utiliser `--remove-orphans`.
    docker compose -p dst-kraft exec -T kafka kafka-metadata-quorum --bootstrap-server kafka:29092 describe --status
    ```
 
-4. Vérifier les topics et recréer la configuration attendue de `live_flights_topic`. Tester sur un topic temporaire avant de reprendre les flux. Les clients sur la VM utilisent localhost:9092. Le nom kafka:29092 reste interne au réseau du nouveau projet. Garder le même projet, volume et identifiant aux redémarrages.
+4. Vérifier les topics et recréer la configuration attendue de `live_flights_topic`. Tester sur un topic temporaire, puis démarrer le consommateur et attendre son abonnement avant de relancer le producteur. Les clients sur la VM utilisent localhost:9092. Le nom kafka:29092 reste interne au réseau du nouveau projet. Garder le même projet, volume et identifiant aux redémarrages.
 5. Pour revenir en arrière, suspendre les clients et préserver les nouveaux messages éventuels. Arrêter KRaft avec `docker compose -p dst-kraft --profile streaming stop kafka`. Relancer avec la configuration d’origine ZooKeeper puis Kafka, contrôler les topics et offsets avant de rouvrir les flux. Les nouvelles écritures ne se répliquent pas vers l’ancien cluster.
 
 ## Installation neuve
