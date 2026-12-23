@@ -40,9 +40,7 @@ PREDICTION_URL = os.getenv("PREDICTION_URL", "http://localhost:8000/predict")
 OPENSKY_CLIENT_ID = os.getenv("OPENSKY_CLIENT_ID")
 OPENSKY_CLIENT_SECRET = os.getenv("OPENSKY_CLIENT_SECRET")
 
-AFKLM_REQUEST_INTERVAL = float(
-    os.getenv("AFKLM_REQUEST_INTERVAL", "1.2")
-)
+AFKLM_REQUEST_INTERVAL = max(2.0, float(os.getenv("AFKLM_REQUEST_INTERVAL", "2")))
 
 OPENSKY_REQUEST_INTERVAL = float(
     os.getenv("OPENSKY_REQUEST_INTERVAL", "3")
@@ -74,9 +72,10 @@ AFKLM_DAILY_BUDGET = int(
     os.getenv("AFKLM_DAILY_BUDGET", "88")
 )
 
-AFKLM_BACKFILL_DAYS = int(
-    os.getenv("AFKLM_BACKFILL_DAYS", "10")
-)
+# Le script Cron conserve sa limite de 8 jours. La CLI manuelle accepte 10 jours.
+AFKLM_BACKFILL_DAYS = min(10, int(os.getenv("AFKLM_BACKFILL_DAYS", "10")))
+AFKLM_BACKFILL_BUDGET = min(80, AFKLM_DAILY_BUDGET)
+AFKLM_ESTIMATED_CALLS_PER_DIRECTION = 4
 
 # ==========================================
 # API

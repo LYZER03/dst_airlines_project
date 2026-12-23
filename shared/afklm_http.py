@@ -27,7 +27,7 @@ def get_quota() -> QuotaManager:
         source="airfrance_klm",
         budget=AFKLM_DAILY_BUDGET,
         limit=AFKLM_DAILY_LIMIT,
-        interval=max(2.0, AFKLM_REQUEST_INTERVAL)
+        interval=AFKLM_REQUEST_INTERVAL
     )
 
 

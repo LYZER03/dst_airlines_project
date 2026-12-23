@@ -1,69 +1,37 @@
 """Diagnostic des données Air France-KLM pour CDG."""
 
-import os
-import json
-import time
-
-from datetime import datetime, timezone, timedelta
-
 import requests
-from dotenv import load_dotenv
 
+from pipelines.batch.extractors.airfrance_klm import AirFranceKLM, flight_params
+from shared.afklm_http import afklm_get, QuotaExceeded
+from shared.config import AFKLM_BASE_URL, API_TIMEOUT
 from shared.logger import get_logger
 
-from shared.afklm_http import afklm_get
-
-load_dotenv()
-
-logger = get_logger("check_airfrance_klm")
-
-API_KEY = os.getenv("KLMAIRFRANCE_API_KEY")
-
-BASE_URL = "https://api.airfranceklm.com/opendata/flightstatus"
-
-HEADERS = {
-    "API-Key": API_KEY,
-    "Accept": "application/hal+json",
-    "Accept-Language": "en-GB"
-}
+logger = get_logger(__name__)
 
 
 def check_flights(date: str, direction: str):
 
-    params = {
-        "startRange": f"{date}T00:00:00Z",
-        "endRange": f"{date}T23:59:59Z",
-        "operatingAirlineCode": "AF"
-    }
-
-    if direction == "arrival":
-        params["destination"] = "CDG"
-        params["movementType"] = "A"
-
-    elif direction == "departure":
-        params["origin"] = "CDG"
-        params["movementType"] = "D"
-
-    else:
-        raise ValueError("Direction invalide")
+    params = flight_params(date, direction)
+    headers = AirFranceKLM().headers
 
     logger.info("=" * 60)
     logger.info("Date : %s", date)
     logger.info("Direction : %s", direction)
 
     try:
-        response = requests.afklm_get(
-            BASE_URL,
-            headers=HEADERS,
+        response = afklm_get(
+            AFKLM_BASE_URL,
+            headers=headers,
             params=params,
-            timeout=30
+            timeout=API_TIMEOUT
         )
 
         logger.info("HTTP Status : %s", response.status_code)
 
         if response.status_code != 200:
 
-            message = response.text.replace(API_KEY, "***")
+            message = response.text.replace(headers["API-Key"], "***")
 
             logger.warning(
                 "Erreur API : %s",
@@ -92,19 +60,6 @@ def check_flights(date: str, direction: str):
         logger.info("Compagnie : %s", flight.get("airline"))
         logger.info("Statut : %s", flight.get("flightStatusPublic"))
 
-        legs = flight.get("flightLegs") or []
-
-        #if legs:
-        #    logger.info("Structure complète du premier segment :")
-        #
-        #    print(
-        #        json.dumps(
-        #            legs[0],
-        #            indent=4,
-        #            ensure_ascii=False
-        #        )
-        #    )
-
         return response.status_code
 
     except requests.RequestException as error:
@@ -118,13 +73,6 @@ def check_flights(date: str, direction: str):
 
 def main():
 
-    if not API_KEY:
-        raise ValueError("Clé API absente du .env")
-
-    yesterday = (
-        datetime.now(timezone.utc) - timedelta(days=1)
-    ).strftime("%Y-%m-%d")
-
     tests = [
         ("2026-12-21", "arrival"),
         ("2026-12-21", "departure"),
@@ -132,17 +80,18 @@ def main():
         ("2026-06-26", "departure")
     ]
 
-    for index, (date, direction) in enumerate(tests):
-
-        if index > 0:
-            time.sleep(2)
+    for date, direction in tests:
 
         status = check_flights(date, direction)
 
-        if status in (401, 403, 429):
+        if status in (401, 403):
             logger.warning("Arrêt des appels API")
             break
-            
+
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except QuotaExceeded as error:
+        logger.warning("Diagnostic suspendu : %s", error)
+        raise SystemExit(75)

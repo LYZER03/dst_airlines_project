@@ -21,6 +21,32 @@ from shared.exceptions import NoDataError, OutOfRangeError
 logger = get_logger(__name__)
 
 
+def flight_params(day: str, direction: str) -> dict:
+    """Filtres communs aux diagnostics et à l’ingestion."""
+    day = date.fromisoformat(day).isoformat()
+
+    filters = {
+        "arrival": {
+            "destination": AIRPORT_IATA,
+            "movementType": "A"
+        },
+        "departure": {
+            "origin": AIRPORT_IATA,
+            "movementType": "D"
+        }
+    }
+
+    if direction not in filters:
+        raise ValueError("Direction invalide")
+
+    return {
+        "startRange": f"{day}T00:00:00Z",
+        "endRange": f"{day}T23:59:59Z",
+        "operatingAirlineCode": AIRLINE_IATA,
+        **filters[direction]
+    }
+
+
 class AirFranceKLM:
     """Extraction des vols avec pagination et limitation du débit."""
 
@@ -154,28 +180,7 @@ class AirFranceKLM:
     def fetch_day(self, day: str, direction: str) -> list:
         """Récupère tous les vols d'une journée UTC."""
 
-        day = date.fromisoformat(day).isoformat()
-
-        filters = {
-            "arrival": {
-                "destination": AIRPORT_IATA,
-                "movementType": "A"
-            },
-            "departure": {
-                "origin": AIRPORT_IATA,
-                "movementType": "D"
-            }
-        }
-
-        if direction not in filters:
-            raise ValueError("Direction invalide")
-
-        params = {
-            "startRange": f"{day}T00:00:00Z",
-            "endRange": f"{day}T23:59:59Z",
-            "operatingAirlineCode": AIRLINE_IATA,
-            **filters[direction]
-        }
+        params = flight_params(day, direction)
 
         flights = {}
         page_number = 0

@@ -1,42 +1,17 @@
 """Vérification de la pagination Air France-KLM."""
 
-import os
-import time
-
-import requests
-from dotenv import load_dotenv
-
+from pipelines.batch.extractors.airfrance_klm import AirFranceKLM, flight_params
+from shared.afklm_http import afklm_get, QuotaExceeded
+from shared.config import AFKLM_BASE_URL, API_TIMEOUT, KLM_API_KEY
 from shared.logger import get_logger
 
-from shared.afklm_http import afklm_get
-
-load_dotenv()
-
-logger = get_logger("check_klm_pagination")
-
-API_KEY = os.getenv("KLMAIRFRANCE_API_KEY")
-
-BASE_URL = "https://api.airfranceklm.com/opendata/flightstatus"
-
-HEADERS = {
-    "API-Key": API_KEY,
-    "Accept": "application/hal+json",
-    "Accept-Language": "en-GB"
-}
+logger = get_logger(__name__)
 
 
 def main():
 
-    if not API_KEY:
-        raise ValueError("Clé API manquante")
-
-    params = {
-        "startRange": "2026-12-21T00:00:00Z",
-        "endRange": "2026-12-21T23:59:59Z",
-        "operatingAirlineCode": "AF",
-        "destination": "CDG",
-        "movementType": "A"
-    }
+    headers = AirFranceKLM().headers
+    params = flight_params("2026-12-21", "arrival")
 
     tests = [
         {},
@@ -48,22 +23,19 @@ def main():
 
     for index, pagination in enumerate(tests):
 
-        if index > 0:
-            time.sleep(2)
-
         logger.info("=" * 50)
         logger.info("Paramètres pagination : %s", pagination)
 
-        response = requests.afklm_get(
-            BASE_URL,
-            headers=HEADERS,
+        response = afklm_get(
+            AFKLM_BASE_URL,
+            headers=headers,
             params={**params, **pagination},
-            timeout=30
+            timeout=API_TIMEOUT
         )
 
         logger.info("HTTP Status : %s", response.status_code)
 
-        if response.status_code in (401, 403, 429):
+        if response.status_code in (401, 403):
             logger.warning("Arrêt des appels API")
             break
 
@@ -135,4 +107,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except QuotaExceeded as error:
+        logger.warning("Diagnostic suspendu : %s", error)
+        raise SystemExit(75)
