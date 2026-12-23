@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from pipelines.batch.ingestion_bronze import (
     COLLECTION,
+    DIRECTIONS,
     UNIQUE_FIELDS,
     ingest_day
 )
@@ -19,7 +20,10 @@ from pipelines.batch.extractors.airfrance_klm import AirFranceKLM
 from pipelines.batch.loaders.mongo_loader import create_unique_index
 
 from shared.afklm_http import get_quota
-from shared.config import AFKLM_BACKFILL_DAYS, AIRPORT_IATA
+from shared.config import (
+    AFKLM_BACKFILL_DAYS, AFKLM_BACKFILL_BUDGET,
+    AFKLM_ESTIMATED_CALLS_PER_DIRECTION, AIRPORT_IATA,
+)
 from shared.database import get_mongo_db
 from shared.logger import get_logger
 from shared.quota_manager import QuotaExceeded
@@ -67,7 +71,7 @@ def plan(db, start: date, end: date, limit: int):
 
         pending = []
 
-        for direction in ("arrival", "departure"):
+        for direction in DIRECTIONS:
 
             row = logs.get((key, direction), {})
 
@@ -98,7 +102,7 @@ def plan(db, start: date, end: date, limit: int):
     return result
 
 
-def main():
+def parse_args():
 
     parser = argparse.ArgumentParser(
         description="Backfill historique Air France-KLM"
@@ -119,7 +123,7 @@ def main():
     parser.add_argument(
         "--limit",
         type=int,
-        default=min(10, AFKLM_BACKFILL_DAYS)
+        default=AFKLM_BACKFILL_DAYS
     )
 
     parser.add_argument(
@@ -132,7 +136,7 @@ def main():
 
     # Validation des paramètres
 
-    if not 1 <= args.limit <= min(10, AFKLM_BACKFILL_DAYS):
+    if not 1 <= args.limit <= AFKLM_BACKFILL_DAYS:
         parser.error("Limite de journées invalide")
 
     if not (
@@ -144,102 +148,55 @@ def main():
             "Choisir une période passée et ordonnée en UTC"
         )
 
-    db = get_mongo_db()
+    return args
 
-    logger.info("===== PLANIFICATION BACKFILL =====")
 
-    jobs = plan(
-        db,
-        args.start_date,
-        args.end_date,
-        args.limit
-    )
+def estimate_calls(directions):
+    return AFKLM_ESTIMATED_CALLS_PER_DIRECTION * len(directions)
 
-    estimated_calls = 0
 
-    for day, directions in jobs:
-
-        estimated_calls += 4 * len(directions)
-
-        logger.info(
-            "%s | %s",
-            day,
-            ", ".join(directions)
-        )
-
-    logger.info(
-        "Journées sélectionnées : %s",
-        len(jobs)
-    )
-
-    logger.info(
-        "Appels API estimés : %s",
-        estimated_calls
-    )
-
-    if not jobs:
-        logger.info("Aucune journée à traiter")
-        return
-
-    # Mode simulation par défaut
-    if not args.execute:
-        logger.info("MODE SIMULATION - Aucun appel API")
-        return
-
-    # Initialisation des composants
-
-    quota = get_quota()
-
-    # Plafond de 80 appels cumulés pour le backfill
-    # afin de conserver une réserve sur le budget de 88.
-    quota.budget = min(quota.budget, 80)
-
+def execute_jobs(jobs, quota):
     tracker = IngestionTracker()
     extractor = AirFranceKLM()
-
-    create_unique_index(
-        COLLECTION,
-        UNIQUE_FIELDS
-    )
-
-    logger.info("===== DÉBUT BACKFILL =====")
+    create_unique_index(COLLECTION, UNIQUE_FIELDS)
 
     for day, directions in jobs:
-
-        usage = quota.get_usage()
-
-        estimated_day_calls = 4 * len(directions)
-
-        if usage["remaining"] < estimated_day_calls:
-
+        remaining = quota.get_usage()["remaining"]
+        required = estimate_calls(directions)
+        if remaining < required:
             logger.warning(
-                "Budget estimé insuffisant pour %s | "
-                "Disponible : %s | Estimation : %s",
-                day,
-                usage["remaining"],
-                estimated_day_calls
+                "Budget estimé insuffisant pour %s | Disponible : %s | Estimation : %s",
+                day, remaining, required,
             )
-
             return 75
+        logger.info("Traitement du %s | Budget restant : %s", day, remaining)
+        ingest_day(day=day, extractor=extractor, tracker=tracker, directions=directions)
+    logger.info("Consommation API : %s", quota.get_usage())
+    return 0
 
-        logger.info(
-            "Traitement du %s | Budget restant : %s",
-            day,
-            usage["remaining"]
-        )
 
-        ingest_day(
-            day=day,
-            extractor=extractor,
-            tracker=tracker
-        )
+def main():
+    args = parse_args()
+    jobs = plan(get_mongo_db(), args.start_date, args.end_date, args.limit)
+    for day, directions in jobs:
+        logger.info("%s | %s", day, ", ".join(directions))
+    logger.info("Journées sélectionnées : %s", len(jobs))
+    logger.info("Appels API estimés : %s", sum(estimate_calls(d) for _, d in jobs))
+    if not jobs:
+        logger.info("Aucune journée à traiter")
+        return 0
+    if not args.execute:
+        logger.info("MODE SIMULATION - Aucun appel API")
+        return 0
 
-    logger.info("===== FIN BACKFILL =====")
-
-    logger.info(
-        "Consommation API : %s",
-        quota.get_usage()
-    )
+    # Le client HTTP partage cette instance. Rétablir le budget même en cas d'erreur.
+    quota = get_quota()
+    previous_budget = quota.budget
+    try:
+        quota.budget = min(previous_budget, AFKLM_BACKFILL_BUDGET)
+        return execute_jobs(jobs, quota)
+    finally:
+        quota.budget = previous_budget
 
 
 if __name__ == "__main__":

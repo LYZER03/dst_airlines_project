@@ -97,3 +97,61 @@ class BronzeTests(TestCase):
             backfill.main()
             quota.assert_not_called()
         self.write.assert_not_called()
+
+    def test_only_planned_direction(self):
+        bronze.ingest_day(DAY, self.extractor, self.tracker, directions=["departure"])
+        self.extractor.fetch_day.assert_called_once_with(day=DAY, direction="departure")
+        self.tracker.start.assert_called_once()
+
+    def test_terminal_status(self):
+        self.extractor.fetch_day.side_effect = OutOfRangeError()
+        bronze.ingest_day(DAY, self.extractor, self.tracker)
+        self.assertEqual(self.tracker.fail.call_count, 2)
+        self.write.assert_not_called()
+
+    def test_backfill_forwards_plan_and_stops_before_budget(self):
+        self.enterContext(patch.object(backfill, "IngestionTracker"))
+        self.enterContext(patch.object(backfill, "AirFranceKLM"))
+        self.enterContext(patch.object(backfill, "create_unique_index"))
+        ingest = self.enterContext(patch.object(backfill, "ingest_day"))
+        quota = Mock()
+        quota.get_usage.return_value = {"remaining": backfill.estimate_calls(["departure"])}
+        jobs = [(DAY, ["departure"]), ("2026-06-27", ["arrival", "departure"])]
+        self.assertEqual(backfill.execute_jobs(jobs, quota), 75)
+        ingest.assert_called_once()
+        self.assertEqual(ingest.call_args.kwargs["directions"], ["departure"])
+
+    def test_restore_budget_after_failure(self):
+        self.enterContext(patch.object(backfill, "get_mongo_db"))
+        self.enterContext(patch.object(backfill, "plan", return_value=[(DAY, ["arrival"])]))
+        self.enterContext(patch("sys.argv", ["backfill", "--start-date", DAY, "--end-date", DAY, "--execute"]))
+        quota = self.enterContext(patch.object(backfill, "get_quota")).return_value
+        quota.budget = 88
+        with patch.object(backfill, "execute_jobs", side_effect=QuotaExceeded()):
+            with self.assertRaises(QuotaExceeded):
+                backfill.main()
+        self.assertEqual(quota.budget, 88)
+
+
+class ExtractorTests(TestCase):
+    def setUp(self):
+        self.enterContext(patch.object(af, "KLM_API_KEY", "test"))
+        self.client = af.AirFranceKLM()
+        self.client._get = Mock()
+
+    def page(self, number, flight_id):
+        return {
+            "page": {"fullCount": 2, "totalPages": 2, "pageCount": 1, "pageNumber": number},
+            "operationalFlights": [{"id": flight_id}],
+        }
+
+    def test_all_pages(self):
+        self.client._get.side_effect = [self.page(0, "A"), self.page(1, "B")]
+        result = self.client.fetch_day(DAY, "departure")
+        self.assertEqual(result, [{"id": "A"}, {"id": "B"}])
+        self.assertEqual(self.client._get.call_args.args[0]["pageNumber"], 1)
+
+    def test_duplicate_rejected(self):
+        self.client._get.side_effect = [self.page(0, "A"), self.page(1, "A")]
+        with self.assertRaisesRegex(ValueError, "dupliqué"):
+            self.client.fetch_day(DAY, "arrival")
