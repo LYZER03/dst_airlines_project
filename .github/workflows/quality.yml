@@ -19,7 +19,7 @@ jobs:
           cache-dependency-path: requirements/*.txt
       - run: python -m pip install -r requirements/dev.txt
       - run: ruff check .
-      - run: ruff format --check tests
+      - run: ruff format --check tests ml
       - run: python -m pytest -q
   web:
     runs-on: ubuntu-latest

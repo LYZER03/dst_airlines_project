@@ -65,10 +65,10 @@ Le pipeline Bronze AF-KLM alimente bronze_schedules. Les collections MongoDB bro
 ```sh
 python -m pipelines.batch.transform_silver
 python -m pipelines.batch.build_gold
-python -m ml.train_model
+python -m ml.train_model --demo
 ```
 
-Consulter les [instructions ML](ml/README.md) puis redémarrer l’API de prédiction et Dash. Avec Kafka, Gold et le modèle disponibles, exécuter dans deux terminaux distincts les commandes suivantes.
+Consulter les [instructions ML](ml/README.md). La simulation ne modifie aucun modèle servi. Avec Kafka, Gold et le modèle disponibles, exécuter dans deux terminaux distincts les commandes suivantes.
 
 ```sh
 python -m pipelines.streaming.consumer
@@ -95,12 +95,12 @@ Avec Python 3.11 ou 3.12, depuis la racine du dépôt, utiliser un environnement
 ```sh
 python -m pip install -r requirements/dev.txt
 ruff check .
-ruff format --check tests
+ruff format --check tests ml
 python -m pytest -q
 (cd apps/web && npm test)
 ```
 
-Le contrôle de formatage cible les tests pour éviter de reformater les scripts historiques.
+Le contrôle de formatage cible les tests et le paquet ML pour éviter de reformater les scripts historiques.
 Les diagnostics manuels de scripts/diagnostics restent exclus de Pytest.
 Les tests web utilisent Node 22.18 ou supérieur, sans serveur Next.js.
 

@@ -22,3 +22,5 @@ notebooks/models/
 logs/
 *.pid
 .ruff_cache/
+
+ml/demo_output/
