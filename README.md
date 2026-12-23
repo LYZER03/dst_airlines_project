@@ -42,7 +42,7 @@ cp -n .env.example .env
 ```
 
 - Pour Dash seul, lancer `python -m apps.dashboard.main` puis ouvrir [localhost:8050](http://localhost:8050). Sans données Gold accessibles, Dash génère des exemples. Sans classifieur, il utilise une heuristique.
-- Pour Docker Compose, renseigner PG_PASSWORD, MONGO_EXPRESS_PASSWORD et JUPYTER_TOKEN dans .env puis exécuter `docker compose up -d`. Les six services sont MongoDB, Mongo Express, PostgreSQL, ZooKeeper, Kafka et Jupyter. Les ports publiés sont destinés à un environnement local isolé. Un volume PostgreSQL existant conserve ses identifiants jusqu’à leur modification en base.
+- Renseigner PG_PASSWORD puis lancer `docker compose up -d --wait` pour MongoDB et PostgreSQL. Les profils `streaming`, `admin` et `notebook` ajoutent Kafka avec ZooKeeper, Mongo Express et Jupyter. Sur une VM existante, [vérifier les volumes et les profils actifs](infra/README.md) avant tout démarrage.
 - Pour le backend, générer JWT_SECRET avec `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Définir DST_ADMIN_PASSWORD et DST_AGENT_PASSWORD pour les comptes de démonstration admin@dst.com et agent@dst.com. Utiliser au moins huit caractères avec majuscule, minuscule et chiffre. Renouveler les anciens secrets publiés. Ne jamais versionner .env.
 
 ## Lancer les API

@@ -1,7 +1,14 @@
 **
 !services/
 !services/backend/
-!services/backend/main.py
+!services/backend/*.py
+!services/backend/routers/
+!services/backend/routers/*.py
 !services/backend/requirements.txt
 !shared/
 !shared/*.py
+!ml/
+!ml/*.py
+!requirements/
+!requirements/model.txt
+!requirements/base.txt
