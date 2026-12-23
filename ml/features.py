@@ -70,10 +70,8 @@ def historical_rate(df, ts, key, days, target):
     return pd.Series(values.to_numpy(), index=df.index)
 
 
-def build_features(train, test, C):
-    df = pd.concat([train, test], ignore_index=True)
-    # Les étiquettes du test restent masquées, y compris pour les vols de fin septembre.
-    target = df["is_delayed_sim"].where(df.index < len(train))
+def add_operational_features(df, C):
+    """Calcul identique pour les lots historiques et une ligne de prédiction."""
     # Encodage cyclique : 23h et 0h sont voisines, le sin/cos les rapproche
     if C["hour"]:
         df["arrival_hour_sin"] = np.sin(2 * np.pi * df[C["hour"]] / 24)
@@ -92,6 +90,14 @@ def build_features(train, test, C):
         df[C["hour"]].isin([6, 7, 8, 9, 17, 18, 19, 20]).astype(int) if C["hour"] else 0
     )
 
+    return df
+
+
+def build_features(train, test, C):
+    df = pd.concat([train, test], ignore_index=True)
+    # Les étiquettes du test restent masquées, y compris pour les vols de fin septembre.
+    target = df["is_delayed_sim"].where(df.index < len(train))
+    add_operational_features(df, C)
     for name, key, days in [
         ("aircraft_delay_rate_7d", C["icao24"], 7),
         ("route_delay_rate_30d", C["origin"], 30),

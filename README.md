@@ -109,3 +109,11 @@ Pour un environnement ciblé, installer uniquement le fichier correspondant dans
 (ingestion, streaming, api, dashboard, ml, notebooks ou dev).
 Le backend Docker conserve son propre manifeste autonome.
 Les anciennes expérimentations Spark et dbt demandent une installation séparée.
+
+## Applications et prédictions
+
+- Les cinq onglets Dash se trouvent dans `apps/dashboard/pages/`. Le badge indique **Gold** si la table fournit les colonnes de retard et **Démo** si les cibles sont simulées dans Dash. Gold indique la provenance, sans garantie de retards observés. La version historique du pipeline peut elle-même produire des estimations.
+- Le backend sépare l’authentification JWT et les routes vols, prédictions et météo. Les commandes Uvicorn et les chemins HTTP restent identiques.
+- Dash et le service de prédiction utilisent `ml/inference.py` et les mêmes calculs cycliques que l’entraînement. Publier ensemble le classifieur et ses métadonnées. Des colonnes incompatibles désactivent le modèle. Sans métadonnées, le service conserve la prise en charge de l'ancien format Kafka et Dash utilise son estimation de secours.
+- La carte Next.js conserve ses 18 vols simulés. Les contrôles de recherche, filtres, préférences et simulation sont séparés dans `apps/web/components/`. Les hooks gèrent le temps et le rendu de la carte.
+- GitHub Actions vérifie aussi le typage et la compilation Next.js après `npm ci`.

@@ -1,4 +1,5 @@
-import ast
+import os
+from unittest.mock import patch
 import json
 import unittest
 
@@ -34,18 +35,11 @@ class ArchitectureTests(unittest.TestCase):
                 "/weather/latest",
             },
         }.items():
-            path = config.ROOT / "services" / service / "main.py"
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            routes = {
-                node.args[0].value
-                for node in ast.walk(tree)
-                if isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and isinstance(node.func.value, ast.Name)
-                and node.func.value.id == "app"
-                and node.func.attr in {"get", "post"}
-            }
-            self.assertLessEqual(expected, routes)
+            with patch.dict(os.environ, {"JWT_SECRET": "offline-only" * 4}):
+                from importlib import import_module
+
+                app = import_module(f"services.{service}.main").app
+                self.assertEqual(expected, set(app.openapi()["paths"]))
 
     def test_pipeline_imports(self):
         from pipelines.batch import build_gold, transform_silver

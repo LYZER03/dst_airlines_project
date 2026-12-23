@@ -94,3 +94,11 @@ AIRPORT_ICAO = os.getenv("AIRPORT_ICAO", "LFPG")
 AIRLINE_IATA = os.getenv("AIRLINE_IATA", "AF")
 AIRLINE_ICAO = os.getenv("AIRLINE_ICAO", "AFR")
 
+
+
+def require_env(name: str) -> str:
+    """Lire un paramètre obligatoire après chargement du .env du dépôt."""
+    value = os.getenv(name)
+    if not value:
+        raise RuntimeError(f"Définir {name} dans le fichier .env ou dans l’environnement")
+    return value
