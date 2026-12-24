@@ -38,6 +38,79 @@ def weather_hours(db, day):
     return {f"{day}T{h:02d}:00" for h in range(24) if hours[f"{day}T{h:02d}:00"] == 1}
 
 
+def cdg_legs(legs, direction):
+    if direction not in ("arrival", "departure"):
+        return []
+    side = f"{direction}Information"
+    return [
+        leg
+        for leg in legs
+        if isinstance(leg, dict)
+        and ((leg.get(side) or {}).get("airport") or {}).get("code") == "CDG"
+    ]
+
+
+def surface(leg):
+    aircraft = leg.get("aircraft") or {}
+    return (
+        aircraft.get("typeCode") == "TRN"
+        or "surface vehicle" in str(leg.get("serviceTypeName")).lower()
+        or "surface equipment" in str(aircraft.get("typeName")).lower()
+    )
+
+
+def reconcile(db):
+    """Même périmètre que le comptage par propriétaire après unwind."""
+    totals = Counter(
+        dict.fromkeys(
+            [
+                "documents",
+                "segments_cdg",
+                "sans_segment",
+                "plusieurs_segments",
+                "segments_supplementaires",
+                "terrestres",
+                "2C_sans_marqueur_terrestre",
+            ],
+            0,
+        )
+    )
+    owners = Counter()
+    examples = []
+    fields = {
+        "flight_id": 1,
+        "direction": 1,
+        "target_date_str": 1,
+        "raw_data.flightLegs.departureInformation.airport.code": 1,
+        "raw_data.flightLegs.arrivalInformation.airport.code": 1,
+        "raw_data.flightLegs.aircraft": 1,
+        "raw_data.flightLegs.serviceTypeName": 1,
+    }
+    for doc in db.bronze_schedules.find({}, fields):
+        totals["documents"] += 1
+        legs = cdg_legs((doc.get("raw_data") or {}).get("flightLegs") or [], doc.get("direction"))
+        n = len(legs)
+        totals["segments_cdg"] += n
+        totals["sans_segment"] += int(n == 0)
+        totals["plusieurs_segments"] += int(n > 1)
+        totals["segments_supplementaires"] += max(0, n - 1)
+        if n != 1 and len(examples) < 5:
+            examples.append(
+                [doc.get("target_date_str"), doc.get("flight_id"), doc.get("direction"), n]
+            )
+        for leg in legs:
+            code = (leg.get("aircraft") or {}).get("ownerAirlineCode") or "inconnu"
+            owners[code] += 1
+            totals["terrestres"] += int(surface(leg))
+            totals["2C_sans_marqueur_terrestre"] += int(code == "2C" and not surface(leg))
+    return {
+        **totals,
+        "ecart_net": totals["segments_cdg"] - totals["documents"],
+        "par_proprietaire": dict(owners),
+        "exemples_a_verifier": examples,
+    }
+
+
 def audit(db, day, direction, hours, minutes):
     arrival = direction == "arrival"
     side = f"{direction}Information"
@@ -54,6 +127,9 @@ def audit(db, day, direction, hours, minutes):
                 "HOP",
                 "documents",
                 "multi_segments",
+                "terrestres",
+                "2C_a_verifier",
+                "immatriculation_absente_ou_fictive",
                 "segment_absent",
                 "segment_ambigu",
                 "annules",
@@ -96,15 +172,18 @@ def audit(db, day, direction, hours, minutes):
         raw = doc.get("raw_data") or {}
         legs = raw.get("flightLegs") or []
         counts["multi_segments"] += int(len(legs) > 1)
-        options = [
-            leg
-            for leg in legs
-            if (((leg.get(side) or {}).get("airport") or {}).get("code") == "CDG")
-        ]
+        options = cdg_legs(legs, direction)
         if len(options) != 1:
             counts["segment_ambigu" if options else "segment_absent"] += 1
             continue
         leg = options[0]
+        aircraft = leg.get("aircraft") or {}
+        if surface(leg):
+            counts["terrestres"] += 1
+            continue
+        if aircraft.get("ownerAirlineCode") == "2C":
+            counts["2C_a_verifier"] += 1
+            continue
         flags = leg.get("irregularity") or {}
         statuses = {
             leg.get("legStatusPublic"),
@@ -117,6 +196,8 @@ def audit(db, day, direction, hours, minutes):
         if flags.get("diverted") == "Y" or "DIVERTED" in statuses:
             counts["detournements_signales"] += 1
             continue
+        reg = str(aircraft.get("registration") or "").strip().upper()
+        counts["immatriculation_absente_ou_fictive"] += int(reg in ("", "XXXXX"))
         times = leg[side].get("times") or {}
         scheduled, actual = utc(times.get("scheduled")), utc(times.get("actual"))
         if scheduled:
@@ -168,6 +249,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--date", type=date.fromisoformat, required=True)
     parser.add_argument("--minutes", type=int, default=15)
+    parser.add_argument(
+        "--global-schedules",
+        action="store_true",
+        help="Comparer documents et segments CDG sur toute la collection",
+    )
     args = parser.parse_args()
     if args.minutes <= 0:
         parser.error("Fenêtre positive requise")
@@ -182,6 +268,8 @@ def main():
     }
     for direction in ("arrival", "departure"):
         result[direction] = audit(db, day, direction, hours, args.minutes)
+    if args.global_schedules:
+        result["global_schedules"] = reconcile(db)
     print(json.dumps(result, indent=2))
 
 

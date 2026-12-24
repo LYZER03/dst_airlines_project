@@ -106,3 +106,39 @@ def test_rejections():
     assert c["segment_ambigu"] == c["segment_absent"] == c["horaires_incomplets"] == 1
     assert c["annules"] == c["detournements_signales"] == 1
     assert c["retards_calculables"] == 0
+
+
+def test_surface_and_multiple_cdg_segments():
+    from scripts.diagnostics.audit_cdg import reconcile
+
+    db = mongomock.MongoClient().dst
+    air = {
+        "arrivalInformation": {
+            "airport": {"code": "CDG"},
+            "times": {"scheduled": "2026-12-21T11:00:00Z", "actual": "2026-12-21T11:20:00Z"},
+        },
+        "aircraft": {"ownerAirlineCode": "A5", "registration": "XXXXX"},
+    }
+    train = {**air, "aircraft": {"ownerAirlineCode": "2C", "typeCode": "TRN"}}
+    bus = {**air, "serviceTypeName": "Service operated by Surface Vehicle"}
+    unknown = {**air, "aircraft": {"ownerAirlineCode": "2C"}}
+    for legs in [[air], [train], [bus], [unknown], [air, air, air], []]:
+        db.bronze_schedules.insert_one(
+            dict(
+                source="airfrance_klm",
+                airport="CDG",
+                target_date_str=DAY,
+                direction="arrival",
+                raw_data={"flightLegs": legs},
+            )
+        )
+    stats = reconcile(db)
+    assert stats["documents"] == 6 and stats["segments_cdg"] == 7
+    assert stats["segments_supplementaires"] == 2
+    assert stats["sans_segment"] == stats["plusieurs_segments"] == stats["ecart_net"] == 1
+    assert stats["terrestres"] == 2 and stats["2C_sans_marqueur_terrestre"] == 1
+    assert stats["par_proprietaire"] == {"A5": 5, "2C": 2}
+    counts = audit(db, DAY, "arrival", set(), 15)["compteurs"]
+    assert counts["retards_calculables"] == counts["retards_sup_15"] == 1
+    assert counts["immatriculation_absente_ou_fictive"] == 1
+    assert counts["terrestres"] == 2 and counts["2C_a_verifier"] == 1
