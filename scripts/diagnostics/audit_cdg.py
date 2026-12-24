@@ -111,7 +111,7 @@ def reconcile(db):
     }
 
 
-def audit(db, day, direction, hours, minutes):
+def audit(db, day, direction, hours, minutes, *, review=None):
     arrival = direction == "arrival"
     side = f"{direction}Information"
     runway = "actualTouchDownTime" if arrival else "actualTakeOffTime"
@@ -137,6 +137,7 @@ def audit(db, day, direction, hours, minutes):
                 "horaires_incomplets",
                 "retards_calculables",
                 "retards_sup_15",
+                "cibles_avec_heure_meteo",
                 "meteo_heure_prevue",
                 "heure_prevue_hors_jour_UTC",
                 "sans_reference_piste",
@@ -166,7 +167,8 @@ def audit(db, day, direction, hours, minutes):
     links = []
     examples = []
     for doc in db.bronze_schedules.find(
-        {**query, "source": "airfrance_klm", "airport": "CDG"}, {"flight_id": 1, "raw_data": 1}
+        {**query, "source": "airfrance_klm", "airport": "CDG"},
+        {"flight_id": 1, "direction": 1, "target_date_str": 1, "raw_data": 1},
     ):
         counts["documents"] += 1
         raw = doc.get("raw_data") or {}
@@ -174,6 +176,8 @@ def audit(db, day, direction, hours, minutes):
         counts["multi_segments"] += int(len(legs) > 1)
         options = cdg_legs(legs, direction)
         if len(options) != 1:
+            if review is not None:
+                review(doc, options)
             counts["segment_ambigu" if options else "segment_absent"] += 1
             continue
         leg = options[0]
@@ -206,6 +210,7 @@ def audit(db, day, direction, hours, minutes):
         if scheduled and actual:
             delay = (actual - scheduled).total_seconds() / 60
             counts["retards_calculables"] += 1
+            counts["cibles_avec_heure_meteo"] += int(hour_key(scheduled) in hours)
             counts["retards_sup_15"] += int(delay > 15)
             if str(raw.get("flightNumber")) in ("756", "1000"):
                 examples.append(
