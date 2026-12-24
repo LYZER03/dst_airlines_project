@@ -10,3 +10,4 @@ ruff==0.17.8
 httpx
 
 -r export.txt
+mongomock==4.3.0
