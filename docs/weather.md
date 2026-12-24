@@ -22,3 +22,17 @@ Dans un environnement isolé, vérifier MONGO_URI et MONGO_DB. Sur une copie de 
 - INSERTED conserve la première réponse. UNCHANGED ignore le temps de génération du fournisseur. VARIANT préserve la réponse distincte dans bronze_weather_variants avec original_id et identifiant déterministe. Le suivi indique SUCCESS pour une variante sauvegardée. Les compteurs du tracker décrivent uniquement bronze_weather.
 - Une série entièrement nulle, incomplète ou sans unité exploitable provoque FAILED. Les valeurs partiellement nulles sont signalées et conservées. Aucune imputation.
 - Ce module ne planifie aucune collecte et ne modifie ni cron ni Airflow. Le backfill à partir des journées distinctes de bronze_schedules relève de l'étape 19.
+
+## Étape 19 — Rattrapage des journées AF-KLM
+
+Depuis la copie de test, lire les dates de production et cibler la base de test sur le même serveur MongoDB.
+
+```bash
+MONGO_DB=dst_airlines_test python -m pipelines.batch.backfill_weather \
+  --schedules-db dst_airlines --target-db dst_airlines_test \
+  --start-date 2026-06-26 --end-date 2026-12-21 --limit 8
+```
+
+Sans --execute, le plan lit uniquement MongoDB. Vérifier la cible et les dates avant tout appel. Les bornes sont inclusives et facultatives. La limite par défaut de huit journées porte sur les dates distinctes à traiter, par ordre croissant. Les deux directions sont regroupées.
+
+Ajouter --execute pour lancer la collecte. Le module réutilise le suivi journalier et le profil archive_v2. Une journée marquée SUCCESS avec un document correspondant est ignorée. Si les compteurs sont incohérents, le plan s'arrête. Les erreurs individuelles donnent un code de sortie 1 après traitement des autres dates. Relancer la simulation pour vérifier les dates restantes. Aucun calendrier automatique ajouté.
