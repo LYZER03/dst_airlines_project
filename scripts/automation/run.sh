@@ -1,42 +1,140 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
-
 umask 077
 
-# Racine du projet
 cd "$(dirname "$0")/../.."
+
+JOB="${1:?Traitement obligatoire}"
+shift
+
+case "$JOB" in
+    ingestion_bronze|backfill|backfill_weather) ;;
+    *) echo "Traitement interdit"; exit 2 ;;
+esac
+
+ENVIRONMENT="${DST_ENV:-test}"
+LOCK="${DST_LOCK_FILE:-$HOME/dst_airlines_project/logs/afklm.lock}"
+
+export PYTHONDONTWRITEBYTECODE=1
+
+if [[ -x .venv/bin/python ]]; then
+    PYTHON=".venv/bin/python"
+elif [[ -x venv/bin/python ]]; then
+    PYTHON="venv/bin/python"
+else
+    echo "Environnement Python introuvable"
+    exit 1
+fi
+
+case "$ENVIRONMENT" in
+    test)
+        export PYTHON_DOTENV_DISABLED=1
+        export MONGO_URI="mongodb://127.0.0.1:27018/?directConnection=true"
+        export MONGO_DB="dst_p0_weather_test"
+        ;;
+    production)
+        export MONGO_URI="mongodb://127.0.0.1:27017/?directConnection=true"
+        export MONGO_DB="dst_airlines"
+        ;;
+    *)
+        echo "Environnement invalide"
+        exit 2
+        ;;
+esac
+
+if [[ "$JOB" == "backfill_weather" ]]; then
+    EXTRA=()
+
+    if [[ $# -eq 1 && "$1" == "--execute" ]]; then
+        EXTRA+=(--execute)
+    elif [[ $# -ne 0 ]]; then
+        echo "Argument météo invalide"
+        exit 2
+    fi
+
+    set -- \
+        --schedules-db dst_airlines \
+        --target-db "$MONGO_DB" \
+        --limit 8 \
+        "${EXTRA[@]}"
+fi
+
+if [[ "${DST_CHECK_ONLY:-0}" == "1" ]]; then
+    echo "CONFIGURATION OK"
+    echo "Job=$JOB"
+    echo "Environment=$ENVIRONMENT"
+    echo "Python=$PYTHON"
+    echo "Database=$MONGO_DB"
+    echo "Lock=$LOCK"
+    exit 0
+fi
+
+if [[ "$ENVIRONMENT" == "test" ]]; then
+    if [[ "$JOB" != "backfill_weather" ]]; then
+        echo "AF-KLM interdit en mode test automatique"
+        exit 2
+    fi
+
+    if [[ " $* " == *" --execute "* ]]; then
+        echo "Appels fournisseurs désactivés en test"
+        exit 2
+    fi
+
+    test "$(docker port dst_mongodb_test 27017/tcp)" \
+        = "127.0.0.1:27018"
+
+    test "$(docker inspect dst_mongodb_test \
+        --format '{{range .Mounts}}{{if eq .Destination "/data/db"}}{{.Name}}{{end}}{{end}}')" \
+        = "dst_mongodb_test_data"
+else
+    test "${DST_PRODUCTION_ENABLED:-0}" = "1" || {
+        echo "Production non autorisée"
+        exit 2
+    }
+
+    test -f .env || {
+        echo "Configuration production absente"
+        exit 1
+    }
+
+    test "$(docker inspect dst_mongodb \
+        --format '{{range .Mounts}}{{if eq .Destination "/data/db"}}{{.Name}}{{end}}{{end}}')" \
+        = "dst_mongodb_recovery"
+fi
 
 mkdir -p logs
 
-# Paramètres du traitement
-job=$1
-shift
+LOG="logs/${JOB}_${ENVIRONMENT}_$(date -u +%F).log"
 
-# Journalisation
-exec >>"logs/${job}_$(date -u +%F).log" 2>&1
+exec >>"$LOG" 2>&1
 
-trap 'echo "$(date -u -Is) FIN $job code=$?"' EXIT
+trap 'rc=$?; echo "$(date -u -Is) FIN $JOB code=$rc"' EXIT
 
 echo "========================================"
-echo "$(date -u -Is) DEBUT $job"
-echo "========================================"
+echo "$(date -u -Is) DEBUT $JOB"
+echo "Environment=$ENVIRONMENT"
+echo "Database=$MONGO_DB"
 
-# Verrou partagé entre ingestion et backfill
-exec 9>logs/afklm.lock
+if [[ "$ENVIRONMENT" == "production" ]]; then
+    test -f "$LOCK" || {
+        echo "Verrou introuvable"
+        exit 1
+    }
 
-flock -w 300 9 || {
-    echo "Verrou indisponible après 300 secondes"
-    exit 75
-}
+    exec 9<"$LOCK"
 
-# Conservation des logs pendant 30 jours
+    flock -w 300 9 || {
+        echo "Verrou indisponible après 300 secondes"
+        exit 75
+    }
+fi
+
 find logs \
     -maxdepth 1 \
     -type f \
-    -name "${job}_????-??-??.log" \
+    -name "${JOB}_${ENVIRONMENT}_????-??-??.log" \
     -mtime +29 \
     -delete
 
-# Exécution Python avec le venv du projet
-./venv/bin/python3 -u -m "pipelines.batch.$job" "$@"
+"$PYTHON" -B -u -m "pipelines.batch.$JOB" "$@"
