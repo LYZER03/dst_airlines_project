@@ -56,7 +56,7 @@ if [[ "$JOB" == "backfill_weather" ]]; then
     set -- \
         --schedules-db dst_airlines \
         --target-db "$MONGO_DB" \
-        --limit 8 \
+        --limit 12 \
         "${EXTRA[@]}"
 fi
 
