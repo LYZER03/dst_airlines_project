@@ -1,0 +1,90 @@
+name: Docker
+on:
+  push:
+    paths: &infrastructure
+      - docker-compose.yml
+      - .dockerignore
+      - .env.example
+      - .github/workflows/docker.yml
+      - infra/ci/**
+      - notebooks/L5_ML.ipynb
+      - services/backend/**
+      - shared/**
+      - ml/*.py
+      - requirements/*.txt
+  pull_request:
+    paths: *infrastructure
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PG_PASSWORD: ci-only-postgres
+      KAFKA_VOLUME_NAME: dst_ci_kraft
+      MONGO_VOLUME_NAME: dst_ci_mongo
+      COMPOSE_PROJECT_NAME: dst_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate default and streaming profiles
+        run: python3 infra/ci/compose_check.py
+      - name: Override PostgreSQL storage on the disposable runner
+        run: |
+          echo 'volumes: {postgres_data: {name: dst_ci_postgres}}' > compose.ci.yaml
+          echo 'COMPOSE_FILE=docker-compose.yml:compose.ci.yaml' >> "$GITHUB_ENV"
+      - name: Start the two databases
+        run: |
+          docker compose up -d --wait --wait-timeout 180
+          docker compose exec -T postgres psql -U dst_admin -d dst_db -c 'SELECT 1'
+          docker compose exec -T mongodb mongosh --quiet --eval 'db.adminCommand({ping:1})'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check Gold export on temporary PostgreSQL
+        run: |
+          python -m pip install -r requirements/export.txt -r requirements/streaming.txt
+          docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U dst_admin -d dst_db -c "CREATE TABLE gold_ml_features AS SELECT 42 AS delay"
+          python -m ml.export_gold
+          python -c 'from pathlib import Path; import pandas as pd; assert pd.read_parquet(next(Path("data/exports").glob("*.parquet"))).delay.tolist() == [42]'
+      - name: Write through the host listener and read after broker replacement
+        run: |
+          docker compose --profile streaming up -d --wait --wait-timeout 240 kafka
+          docker compose exec -T kafka kafka-metadata-quorum --bootstrap-server kafka:29092 describe --status
+          docker compose exec -T kafka kafka-topics --bootstrap-server kafka:29092 --create --topic ci_kraft --partitions 1 --replication-factor 1
+          python -c 'from kafka import KafkaProducer; KafkaProducer(bootstrap_servers="localhost:9092").send("ci_kraft", b"persisted").get(timeout=30)'
+          docker compose --profile streaming up -d --force-recreate --wait --wait-timeout 180 kafka
+          docker compose exec -T kafka kafka-console-consumer --bootstrap-server kafka:29092 --topic ci_kraft --from-beginning --max-messages 1 --timeout-ms 30000 | grep -Fx persisted
+      - name: Show container state
+        if: always()
+        run: docker compose --profile '*' ps -a
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the backend image
+        run: |
+          docker build -f services/backend/Dockerfile -t dst-backend:ci .
+          docker run --rm -e JWT_SECRET=ci-only-backend dst-backend:ci python -c 'from services.backend.main import app; assert len(app.openapi()["paths"]) == 11'
+  windows-notebook:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - run: python -m pip install -r requirements/notebooks.txt pytest
+      - run: python -m jupyterlab --version
+      - run: python -c "import nbformat; from ml.train_model import prepare_demo, run_demo; nbformat.validate(nbformat.read('notebooks/L5_ML.ipynb', as_version=4))"
+      - run: python -m pytest -q tests/test_export_gold.py

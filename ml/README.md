@@ -1,9 +1,41 @@
-# Entraînement des modèles
+# Expériences ML du livrable 5
 
-Depuis la racine, préparer [l’environnement Python et la table Gold](../README.md) puis exécuter `python -m ml.train_model`. Le script utilise les mois de janvier à août pour l’entraînement et septembre pour le test. La cible de classification est simulée. Les métriques ne mesurent donc pas la performance sur des retards réels observés.
+Le [notebook principal](../notebooks/L5_ML.ipynb) utilise les mêmes fonctions que la CLI.
+Son exemple autonome fonctionne sans base. La commande suivante lit la table PostgreSQL
+gold_ml_features existante et demande une autorisation explicite de simuler les retards.
 
-Le classifieur et le régresseur sont enregistrés dans `ml/models/`. Dash lit aussi `ml/models/model_meta.json` et `ml/model_metrics.json`. Les fichiers .pkl sont exclus de Git. Charger uniquement des artefacts de confiance et redémarrer les services après une mise à jour.
+```sh
+python -m pip install -r requirements/ml.txt
+python -m ml.train_model --demo
+```
 
-Le pipeline alternatif `python -m ml.ml_pipeline` écrit aux mêmes emplacements et ne reconstruit pas nécessairement les mêmes métadonnées. Sauvegarder les artefacts avant de comparer les variantes. Vérifier la compatibilité des variables d’entrée avec le service de prédiction.
+L’ancien point d’entrée `python -m ml.ml_pipeline --demo` appelle le même pipeline.
+Ajouter `--mlflow` pour activer le suivi local dans ml/demo_output/mlflow.db.
+Les modèles, métadonnées, graphiques et métriques de simulation sont isolés dans
+ml/demo_output/. L’API et Dash conservent leurs chemins existants. Les métriques
+historiques versionnées restent celles d’une ancienne simulation.
 
-Pour consulter le suivi depuis la racine, lancer `mlflow ui --backend-store-uri sqlite:///mlflow.db`.
+## Protocole
+
+- Janvier à août 2025 UTC pour l’apprentissage, septembre 2025 UTC pour le test.
+- Les seuils de trafic et le seuil du score simulé sont calibrés sur l’apprentissage.
+- Les historiques avion et origine couvrent respectivement 7 et 30 jours, sans le vol courant
+  ni les vols simultanés. Seules les étiquettes d’apprentissage contribuent. Sans antécédent,
+  le taux vaut zéro. En septembre, les historiques s’épuisent au fil du temps.
+- Le classifieur XGBoost utilise cinq plis temporels. Le régresseur est choisi selon la MAE
+  sur le dernier pli du train, puis réajusté. Le nom historique xgb_regressor.pkl peut
+  désigner une forêt aléatoire. Consulter best_regressor dans model_metrics.json.
+- Le tableau de classification compare deux modèles de référence et XGBoost optimisé.
+  La régression est évaluée en minutes avec MAE, RMSE et R².
+
+## Limites
+
+Ces métriques ne mesurent pas la prévision de retards réels. Les cibles simulées
+dépendent des variables explicatives. Les seuils synthétiques utilisent toute la période
+d’apprentissage, y compris les validations internes. La durée observée et le trafic quotidien
+peuvent être indisponibles à l’heure de prédiction. Avant un entraînement réel, valider le
+contrat Gold, la disponibilité des variables et des cibles à chaque instant, puis définir
+un protocole temporel adapté. Aucun déploiement automatique.
+
+Les [quatre notebooks historiques](https://github.com/LYZER03/dst_airlines_project/tree/345e57dc2ab07cdfe630b69f23b1111a7657a2e8/notebooks)
+restent consultables dans le commit précédant la consolidation.

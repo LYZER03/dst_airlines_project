@@ -18,7 +18,6 @@ import signal
 import sys
 
 import requests
-import pandas as pd
 from sqlalchemy import create_engine, text
 from kafka import KafkaProducer
 

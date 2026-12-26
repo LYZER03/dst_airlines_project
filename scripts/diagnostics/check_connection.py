@@ -2,7 +2,6 @@ import os
 import requests
 from pymongo import MongoClient
 from dotenv import load_dotenv
-import datetime
 import time
 
 # --- Configuration ---
@@ -88,7 +87,7 @@ def run_checks():
         }
         response = requests.get(url, params=params, timeout=5)
         if response.status_code == 200:
-             print_status(f"Succès : Open-Meteo accessible (Code 200)")
+             print_status("Succès : Open-Meteo accessible (Code 200)")
         else:
              print_status(f"Erreur : Code retour {response.status_code}", success=False)
     except Exception as e:
@@ -146,7 +145,7 @@ def run_checks():
                     if resp_auth.status_code == 200:
                         print_status("Token validé (Accès authentifié confirmé).")
                     elif resp_auth.status_code == 403:
-                         print_status(f"Attention : Token valide format mais accès refusé (403) sur /states/own.", success=False)
+                         print_status("Attention : Token valide format mais accès refusé (403) sur /states/own.", success=False)
                     else:
                          print_info(f"Note : /states/own a renvoyé {resp_auth.status_code} (Normal si pas de receivers).")
                 except Exception as e:
@@ -157,13 +156,13 @@ def run_checks():
                 response = requests.get(url, params=params, headers=headers, timeout=10)
                 
                 if response.status_code == 200:
-                    print_status(f"Succès : OpenSky accessible (Code 200)")
+                    print_status("Succès : OpenSky accessible (Code 200)")
                     # Optional: print count
                     data = response.json()
                     print(f"       -> {len(data)} vols récupérés.")
                 elif response.status_code == 404:
                      # 404 is normal if no flights are found in the time window
-                     print_status(f"Aucun vol trouvé sur la période (Code 404 - Normal).")
+                     print_status("Aucun vol trouvé sur la période (Code 404 - Normal).")
                      print_info("Tentative de fallback sur /states/all (Vols en temps réel)...")
                      # Fallback to /states/all
                      fallback_url = "https://opensky-network.org/api/states/all"

@@ -1,5 +1,6 @@
 venv/
 __pycache__/
+*.pyc
 .ipynb_checkpoints/
 .env
 *.pkl
@@ -13,3 +14,17 @@ mlruns/
 mlartifacts/
 ml/ml_*.png
 .pytest_cache/
+
+notebooks/ml_*.png
+notebooks/model_metrics.json
+notebooks/models/
+
+logs/
+*.pid
+.ruff_cache/
+
+ml/demo_output/
+notebooks/ml/demo_output/
+
+data/exports/
+*.parquet

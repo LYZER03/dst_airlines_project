@@ -1,0 +1,14 @@
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+HOME=/home/ubuntu
+
+# ==========================================
+# DST AIRLINES - DATA ENGINEERING
+# ==========================================
+
+# Ingestion quotidienne J-1 à 02h00 UTC
+0 2 * * * [[ $(date -u -I) > 2026-12-23 ]] && /home/ubuntu/dst_airlines_project/scripts/automation/daily_ingestion.sh
+
+# Backfill historique à 03h00 UTC
+0 3 * * * [[ $(date -u -I) > 2026-12-23 ]] && /home/ubuntu/dst_airlines_project/scripts/automation/daily_backfill.sh --execute
+

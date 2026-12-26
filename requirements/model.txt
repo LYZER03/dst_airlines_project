@@ -1,0 +1,8 @@
+-r base.txt
+pandas
+numpy
+joblib
+scikit-learn
+scipy
+xgboost-cpu; sys_platform == "linux" and platform_machine == "x86_64"
+xgboost; sys_platform != "linux" or platform_machine != "x86_64"

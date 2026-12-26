@@ -52,7 +52,7 @@ def main():
     # Clamp raisonnable : retard entre -60 et +180 minutes
     df['delay_minutes'] = df['delay_minutes'].clip(-60, 180)
 
-    print(f"   Stats delay_minutes :")
+    print("   Stats delay_minutes :")
     print(f"   {df['delay_minutes'].describe()}")
 
     # Cible binaire

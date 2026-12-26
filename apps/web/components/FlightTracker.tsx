@@ -1,92 +1,18 @@
 "use client";
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
-import {
-  ChevronDown,
-  Clock3,
-  Pause,
-  Play,
-  Search,
-  Settings,
-  X,
-} from "lucide-react";
-import {
-  airports,
-  colors,
-  defaults,
-  flights,
-  labels,
-  matches,
-  utc,
-  type Flight,
-} from "../lib/flights";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Clock3, Settings, X } from "lucide-react";
+import { defaults, flights, utc, type Flight } from "../lib/flights";
 import FlightMap from "./FlightMap";
 import FlightPanel from "./FlightPanel";
 
+import { useSimulation } from "../hooks/useSimulation";
+import { FlightSearch, FlightRow } from "./FlightSearch";
+import { FlightFilters } from "./FlightFilters";
+import { MapPreferences } from "./MapPreferences";
+import { SimulationControls } from "./SimulationControls";
+
 type Menu = "results" | "prefs" | "simulation" | "flightlist" | "tip" | null;
 
-function useSimulation(rate: number, paused: boolean) {
-  const time = useRef(0),
-    start = useRef(0);
-  const [clock, setClock] = useState({ now: 0, elapsed: 0 });
-  useEffect(() => {
-    if (!start.current) start.current = Date.now();
-    let prev = performance.now(),
-      frame = 0,
-      last = -1;
-    function tick(t: number) {
-      if (!paused) time.current += (Math.max(0, t - prev) * rate) / 1000;
-      prev = t;
-      if (Math.floor(time.current) !== last) {
-        last = Math.floor(time.current);
-        setClock({
-          now: start.current + time.current * 1000,
-          elapsed: time.current,
-        });
-      }
-      if (!paused) frame = requestAnimationFrame(tick);
-    }
-    tick(prev);
-    return () => cancelAnimationFrame(frame);
-  }, [rate, paused]);
-  return { time, ...clock };
-}
-function FlightRow({
-  f,
-  select,
-  active,
-}: {
-  f: Flight;
-  select: (f: Flight) => void;
-  active?: boolean;
-}) {
-  return (
-    <button
-      className={"result" + (active ? " active" : "")}
-      style={{ "--status": colors[f.status] } as CSSProperties}
-      onClick={() => select(f)}
-    >
-      <span className="dot" aria-label={labels[f.status]} />
-      <span>
-        <b>{f.no}</b>
-        <small>{f.airline}</small>
-      </span>
-      <span>
-        <b>
-          {f.from} – {f.to}
-        </b>
-        <small>
-          {airports[f.from][0]} – {airports[f.to][0]}
-        </small>
-      </span>
-    </button>
-  );
-}
 export default function FlightTracker() {
   const [selected, setSelected] = useState<Flight | null>(null);
   const [filter, setFilter] = useState(0),
@@ -103,10 +29,6 @@ export default function FlightTracker() {
   const visible = useMemo(
     () => flights.filter((f) => !filter || f.status === filter),
     [filter],
-  );
-  const results = useMemo(
-    () => flights.filter((f) => matches(f, query)),
-    [query],
   );
   const toggle = (id: Menu) => setMenu((prev) => (prev === id ? null : id));
   function choose(f: Flight | null) {
@@ -152,12 +74,6 @@ export default function FlightTracker() {
       document.removeEventListener("pointerdown", outside);
     };
   }, [menu]);
-  useEffect(() => {
-    if (menu === "results")
-      document
-        .querySelector("#results .active")
-        ?.scrollIntoView({ block: "nearest" });
-  }, [menu, cursor]);
   return (
     <>
       <header>
@@ -165,77 +81,16 @@ export default function FlightTracker() {
           <img src="/brand.svg" alt="" width="44" height="44" />
           <b>DST</b> Airlines
         </div>
-        <div className="searchbox">
-          <Search />
-          <input
-            type="search"
-            ref={search}
-            aria-label="Rechercher un vol, une compagnie ou un aéroport"
-            placeholder="Rechercher un vol, une compagnie, un aéroport…"
-            autoComplete="off"
-            aria-controls="results"
-            aria-expanded={menu === "results"}
-            value={query}
-            onFocus={() => setMenu("results")}
-            onClick={() => setMenu("results")}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setCursor(-1);
-              setMenu("results");
-            }}
-            onKeyDown={(e) => {
-              if (!results.length) return;
-              if (e.key === "Enter") {
-                e.preventDefault();
-                choose(results[Math.max(0, cursor)]);
-              }
-              if (["ArrowDown", "ArrowUp"].includes(e.key)) {
-                e.preventDefault();
-                setCursor(
-                  e.key === "ArrowDown"
-                    ? (cursor + 1) % results.length
-                    : cursor <= 0
-                      ? results.length - 1
-                      : cursor - 1,
-                );
-              }
-            }}
-          />
-          {query ? (
-            <button
-              id="clear"
-              aria-label="Effacer la recherche"
-              onClick={() => {
-                setQuery("");
-                setCursor(-1);
-                search.current?.focus();
-              }}
-            >
-              <X />
-            </button>
-          ) : (
-            <kbd>/</kbd>
-          )}
-          {menu === "results" && (
-            <div id="results" className="popover">
-              {results.length ? (
-                results.map((f, i) => (
-                  <FlightRow
-                    key={f.no}
-                    f={f}
-                    active={cursor === i}
-                    select={choose}
-                  />
-                ))
-              ) : (
-                <div className="empty">
-                  Aucun vol trouvé. Essayez un numéro de vol, une compagnie ou
-                  une ville.
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        <FlightSearch
+          search={search}
+          open={menu === "results"}
+          showResults={() => setMenu("results")}
+          choose={choose}
+          query={query}
+          cursor={cursor}
+          setQuery={setQuery}
+          setCursor={setCursor}
+        />
         <div className="tools">
           <button
             id="sim"
@@ -265,121 +120,26 @@ export default function FlightTracker() {
           </button>
         </div>
         {menu === "prefs" && (
-          <section
-            id="prefs"
-            className="popover"
-            aria-label="Paramètres de la carte"
-          >
-            <h2>Affichage</h2>
-            {(
-              [
-                ["places", "Villes et pays"],
-                ["terrain", "Relief"],
-                ["numbers", "Numéros de tous les vols"],
-              ] as const
-            ).map(([id, title]) => (
-              <label key={id}>
-                {title}
-                <input
-                  type="checkbox"
-                  checked={settings[id]}
-                  onChange={(e) =>
-                    configure({ ...settings, [id]: e.target.checked })
-                  }
-                />
-              </label>
-            ))}
-            <label>
-              Altitude
-              <select
-                value={settings.altunit}
-                onChange={(e) =>
-                  configure({ ...settings, altunit: e.target.value })
-                }
-              >
-                <option>ft</option>
-                <option>m</option>
-              </select>
-            </label>
-            <label>
-              Vitesse
-              <select
-                value={settings.spdunit}
-                onChange={(e) =>
-                  configure({ ...settings, spdunit: e.target.value })
-                }
-              >
-                <option>km/h</option>
-                <option>kt</option>
-              </select>
-            </label>
-            <small>
-              Les trajectoires, horaires et risques de retard sont simulés. Les
-              heures sont en UTC.
-            </small>
-            <a href="/credits.html" target="_blank" rel="noopener">
-              Crédits cartographiques
-            </a>
-          </section>
+          <MapPreferences settings={settings} configure={configure} />
         )}
         {menu === "simulation" && (
-          <section
-            id="simulation"
-            className="popover"
-            aria-label="Commandes de simulation"
-          >
-            <h2>Simulation des vols</h2>
-            <button id="pause" onClick={() => setPaused(!paused)}>
-              {paused ? (
-                <>
-                  <Play />
-                  Reprendre
-                </>
-              ) : (
-                <>
-                  <Pause />
-                  Mettre en pause
-                </>
-              )}
-            </button>
-            <p>Vitesse de simulation</p>
-            <div id="speeds">
-              {[1, 5, 20, 60].map((n) => (
-                <button
-                  key={n}
-                  aria-pressed={n === rate}
-                  onClick={() => setRate(n)}
-                >
-                  {n}×
-                </button>
-              ))}
-            </div>
-            <small>
-              Le temps et les positions évoluent à la vitesse choisie. Les vols
-              se répètent à l’arrivée.
-            </small>
-          </section>
+          <SimulationControls
+            paused={paused}
+            rate={rate}
+            setRate={setRate}
+            setPaused={setPaused}
+          />
         )}
       </header>
       <main>
-        <nav id="filters" aria-label="Filtrer par risque de retard">
-          {labels.map((label, i) => (
-            <button
-              key={i}
-              style={{ "--status": colors[i] } as CSSProperties}
-              aria-pressed={filter === i}
-              onClick={() => {
-                setFilter(i);
-                setFollowing(false);
-                if (i && selected?.status !== i) setSelected(null);
-              }}
-            >
-              {i !== 0 && <span className="dot" />}
-              {label}
-              <b>{flights.filter((f) => !i || f.status === i).length}</b>
-            </button>
-          ))}
-        </nav>
+        <FlightFilters
+          filter={filter}
+          onChange={(i) => {
+            setFilter(i);
+            setFollowing(false);
+            if (i && selected?.status !== i) setSelected(null);
+          }}
+        />
         <FlightPanel
           panel={panel}
           flight={selected}
