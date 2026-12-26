@@ -32,3 +32,73 @@ MONGO_PORT = os.getenv("MONGO_PORT", "27017")
 MONGO_URI = os.getenv("MONGO_URI") or f"mongodb://{MONGO_HOST}:{MONGO_PORT}"
 KAFKA_SERVERS = os.getenv("KAFKA_SERVERS", "localhost:9092").split(",")
 PREDICTION_URL = os.getenv("PREDICTION_URL", "http://localhost:8000/predict")
+
+# ==========================================
+# API CONFIGURATION
+# ==========================================
+
+OPENSKY_CLIENT_ID = os.getenv("OPENSKY_CLIENT_ID")
+OPENSKY_CLIENT_SECRET = os.getenv("OPENSKY_CLIENT_SECRET")
+
+AFKLM_REQUEST_INTERVAL = max(2.0, float(os.getenv("AFKLM_REQUEST_INTERVAL", "2")))
+
+OPENSKY_REQUEST_INTERVAL = float(
+    os.getenv("OPENSKY_REQUEST_INTERVAL", "3")
+)
+
+OPENMETEO_REQUEST_INTERVAL = float(
+    os.getenv("OPENMETEO_REQUEST_INTERVAL", "1")
+)
+
+# ==========================================
+# AIR FRANCE - KLM
+# ==========================================
+
+KLM_API_KEY = os.getenv("KLMAIRFRANCE_API_KEY")
+
+AFKLM_BASE_URL = (
+    "https://api.airfranceklm.com/opendata/flightstatus"
+)
+
+# ==========================================
+# API QUOTA MANAGEMENT
+# ==========================================
+
+AFKLM_DAILY_LIMIT = int(
+    os.getenv("AFKLM_DAILY_LIMIT", "100")
+)
+
+AFKLM_DAILY_BUDGET = int(
+    os.getenv("AFKLM_DAILY_BUDGET", "88")
+)
+
+# Le script Cron conserve sa limite de 8 jours. La CLI manuelle accepte 10 jours.
+AFKLM_BACKFILL_DAYS = min(10, int(os.getenv("AFKLM_BACKFILL_DAYS", "10")))
+AFKLM_BACKFILL_BUDGET = min(80, AFKLM_DAILY_BUDGET)
+AFKLM_ESTIMATED_CALLS_PER_DIRECTION = 4
+
+# ==========================================
+# API
+# ==========================================
+
+API_TIMEOUT = int(os.getenv("API_TIMEOUT", "30"))
+API_MAX_RETRIES = int(os.getenv("API_MAX_RETRIES", "3"))
+
+# ==========================================
+# BUSINESS PARAMETERS
+# ==========================================
+
+AIRPORT_IATA = os.getenv("AIRPORT_IATA", "CDG")
+AIRPORT_ICAO = os.getenv("AIRPORT_ICAO", "LFPG")
+
+AIRLINE_IATA = os.getenv("AIRLINE_IATA", "AF")
+AIRLINE_ICAO = os.getenv("AIRLINE_ICAO", "AFR")
+
+
+
+def require_env(name: str) -> str:
+    """Lire un paramètre obligatoire après chargement du .env du dépôt."""
+    value = os.getenv(name)
+    if not value:
+        raise RuntimeError(f"Définir {name} dans le fichier .env ou dans l’environnement")
+    return value

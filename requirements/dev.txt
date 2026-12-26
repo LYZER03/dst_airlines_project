@@ -1,0 +1,13 @@
+-r ingestion.txt
+-r streaming.txt
+-r model.txt
+matplotlib
+pytest>=8,<10
+ruff==0.17.8
+
+-r api.txt
+-r dashboard.txt
+httpx
+
+-r export.txt
+mongomock==4.3.0
