@@ -100,7 +100,7 @@ else
 
     test "$(docker inspect dst_mongodb \
         --format '{{range .Mounts}}{{if eq .Destination "/data/db"}}{{.Name}}{{end}}{{end}}')" \
-        = "dst_mongodb_recovery"
+        = "${MONGO_VOLUME_NAME:-dst_mongodb_data}"
 fi
 
 mkdir -p logs
