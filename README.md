@@ -57,9 +57,43 @@ python -m uvicorn services.backend.main:app --port 8001
 - [Documentation du backend](http://localhost:8001/docs) — POST /login fournit le jeton Bearer. Pour les prédictions en direct dans Dash, renseigner BACKEND_TOKEN puis redémarrer Dash. En cas d’échec, Dash tente une lecture PostgreSQL directe.
 - Construire uniquement l’image du backend avec `docker build -f services/backend/Dockerfile -t dst-backend .`. Dans un conteneur, adapter PG_HOST et MONGO_HOST au réseau utilisé.
 
-## Alimenter le pipeline
+## Pipeline 2026 sur bases de test
 
-Le pipeline Bronze AF-KLM alimente bronze_schedules. Les collections MongoDB bronze_weather et bronze_flights doivent déjà être alimentées. **Silver efface le contenu de silver_flights et Gold remplace la table gold_ml_features.** Tester sur une copie des données.
+Après validation de P0 et de Silver, utiliser une copie complète et stable sur
+`127.0.0.1:27018`, base `dst_silver_test`. Les jours de 2026 présents dans Bronze
+et Silver doivent correspondre. L'export lit les volumes dans Bronze, vérifie les
+journaux et les identités Silver, puis crée un nouveau fichier sans écrasement.
+Le module d'export doit être présent sur la branche utilisée pour cette étape.
+Conserver ce fichier hors du dépôt.
+
+Exemple PowerShell avec un horizon illustratif de 60 minutes. Exécuter la première
+commande depuis le worktree Silver et la seconde depuis le worktree Gold.
+
+```powershell
+python -m pipelines.batch.silver.export_reference --output "$HOME\bilan-p1.json"
+python -m pipelines.batch.gold.build_gold --bilan-p1 "$HOME\bilan-p1.json" --horizon-minutes 60
+```
+
+La commande Gold lit MongoDB et affiche un bilan sans contacter PostgreSQL.
+En mode strict, les résultats ne participent aux historiques qu'après l'heure
+prévue, l'événement réel et le traitement Silver. Après une reprise historique,
+`with_history` peut être nul. Pour une analyse de sensibilité, ajouter par exemple
+`--simulated-lag-minutes 30`. Le résultat est alors supposé connu 30 minutes après
+l'événement réel, jamais avant l'heure prévue. Ce délai hypothétique est inscrit
+dans le bilan et la version des variables. Il ne prouve aucune disponibilité réelle.
+Les horaires finaux peuvent eux-mêmes avoir été révisés. Pour figer les historiques,
+utiliser `--history-cutoff` avec un instant ISO comportant un fuseau.
+
+Réserver `--execute-test` aux essais autorisés sur `dst_gold_test` après installation
+de `pipelines/batch/gold/schema.sql`, configuration du port local `DST_GOLD_TEST_PORT`
+et authentification libpq. Charger le périmètre complet. Les modes strict et simulé
+partagent les mêmes clés ML et un nouveau chargement remplace les variables précédentes.
+
+## Pipeline historique 2025
+
+**Ne pas lancer les commandes suivantes pour le pipeline 2026.** Les scripts historiques
+effacent le contenu de `silver_flights` et remplacent `gold_ml_features`.
+Les réserver à une copie dédiée des données historiques.
 
 ```sh
 python -m pipelines.batch.transform_silver
