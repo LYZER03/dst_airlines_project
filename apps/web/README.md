@@ -1,10 +1,10 @@
 # DST Airlines • Frontend Next.js
 
-Carte interactive de 18 vols européens simulés. Le numéro de vol, la compagnie, le trajet, le cap, l’altitude, la vitesse, l’arrivée estimée et le risque de retard figurent dans la fiche de chaque avion. Le projet peut fonctionner indépendamment du dashboard Dash et du backend FastAPI.
+Deux parcours partagent la même interface. La carte de démonstration fonctionne seule sur `/`. Le menu **Simulation → Accéder à l’historique CDG** ouvre `/historique`, qui nécessite les services FastAPI et un compte de test. Le dashboard Dash reste indépendant.
 
-## Lancement
+## Développement local
 
-Utiliser Node.js 22.18 ou ultérieur et npm. Depuis la racine du dépôt, exécuter les commandes suivantes.
+Utiliser Node.js 22.18 ou ultérieur et npm. Depuis la racine du dépôt, dans un environnement de développement dédié au frontend, les commandes prévues sont les suivantes.
 
 ```sh
 cd apps/web
@@ -12,30 +12,34 @@ npm ci
 npm run dev
 ```
 
-Ouvrir http://localhost:3000. Pour utiliser un autre port, lancer `npm run dev -- --port 3001`.
+Ouvrir http://localhost:3000 pour la démo. Pour tester la connexion, passer par le serveur HTTP qui relaie les routes décrites dans [API.md](API.md). Le serveur Next.js seul ne configure pas ce relais.
 
-## Fonctionnement
+## Démonstration
 
-- Cliquer sur un avion ou ouvrir la liste des vols. La touche `/` place le curseur dans la recherche. Les flèches et Entrée permettent de sélectionner un résultat.
-- Utiliser la molette, le pincement ou les boutons pour zoomer. « Suivre le vol » centre la carte sur l’avion. Déplacer la carte interrompt le suivi.
-- Le menu Simulation permet de mettre les vols en pause ou de changer la vitesse. Les horaires sont en UTC. La simulation démarre à 5× et chaque trajet recommence après son arrivée.
-- Les réglages permettent de changer les unités, masquer les noms et le relief ou afficher les numéros de vol.
-- Pour cette démonstration, les risques sont fixes. Le vert correspond à moins de 30 %, l’orange à une valeur de 30 % à moins de 65 % et le rouge à partir de 65 %. Les probabilités illustrent un retard d’au moins 15 minutes. Aucune donnée opérationnelle ni prédiction réelle n’est utilisée.
+Les 18 vols, leurs horaires, leurs trajectoires et leurs risques sont simulés. Le temps avance à 5× au démarrage. Régler la vitesse ou mettre la simulation en pause depuis le menu Simulation.
 
-## Structure et évolutions
+- Utiliser `/` pour rechercher, puis les flèches et Entrée pour sélectionner un vol.
+- Zoomer avec la molette, le pincement ou les boutons. Déplacer la carte interrompt le suivi.
+- Modifier les unités et les couches de la carte dans les réglages.
+- Le risque illustré concerne un retard de plus de 15 minutes. Le vert indique moins de 30 %, l’orange de 30 % à moins de 65 % et le rouge au moins 65 %.
 
-| Dossier | Responsabilité |
+## Historique de Paris-CDG en 2026
+
+| Onglet | Lecture des résultats |
 | --- | --- |
-| app | Pages App Router, métadonnées et styles |
-| components | Interface React, horloge de simulation, carte Canvas et panneau de vol |
-| lib/flights.ts | Jeu de démonstration, trajectoires, calcul du cap et recherche |
-| lib/cartography.ts | Projection et dessin des couches cartographiques |
-| public | Cartographie locale, police, illustrations, licences et crédits |
-| tests | Tests de la simulation et de la recherche |
+| Indicateurs | Six indicateurs et détail par jour et par sens. Les taux portent sur les mouvements éligibles. Une avance donne un écart négatif. |
+| Vols | Filtrer par dates, sens, numéro exact, aéroports ou statut. Saisir 756 pour AF 756, puis vérifier la compagnie. Ouvrir la fiche avec le numéro de vol. |
+| Carte | Choisir le jour et le sens. Sélectionner une liaison sur la carte ou dans la liste. Les lignes sont schématiques. Les trajets sans coordonnées restent dans la liste. |
+| Prédiction | Saisir un scénario, avec ou sans historique. L’heure de décision dépend de l’horizon du modèle. La classe et la durée proviennent de deux modèles distincts. |
+| Météo | Choisir une journée UTC, puis une heure. Distinguer une heure sans mouvement, une observation manquante et une mesure égale à zéro. La visibilité est facultative. |
 
-Pour une future connexion à FastAPI, remplacer les instantanés simulés par une source de positions horodatées et de prédictions par vol. Prévoir des états distincts pour les données absentes ou périmées. Conserver les secrets et les accès aux bases de données côté serveur.
+Les filtres sont propres à chaque onglet et se réinitialisent en changeant de vue. Les dates AF-KLM et les journées UTC peuvent différer. Le seuil de retard est strictement supérieur à 15 minutes. Un tiret indique une valeur indisponible.
 
-## Vérification et déploiement
+Pour une prédiction, compter uniquement les mouvements éligibles du même trajet orienté dont les horaires prévu, réel et de traitement Silver précèdent la décision et la coupure éventuelle du modèle. Le formulaire ne vérifie pas la provenance des statistiques saisies. Ne pas utiliser les totaux de fin de journée pour reconstituer une décision prise plus tôt.
+
+## Vérifications prévues
+
+Depuis `apps/web`, les commandes suivantes contrôlent les fonctions TypeScript, les types et la compilation. Les tests Node utilisent des données locales et des réponses simulées.
 
 ```sh
 npm test
@@ -43,6 +47,16 @@ npm run typecheck
 npm run build
 ```
 
-La commande de build produit un export statique dans `out/`. Servir ce répertoire à la racine d’un site HTTP. Les modules Node et les fichiers générés sont exclus de Git.
+Ces contrôles ne couvrent pas le rendu React ni le routage HTTP. Sur l’environnement de test, vérifier ensuite les points suivants.
 
-Les attributions cartographiques et les licences sont disponibles dans `public/credits.html`.
+- Tester la démo sans API, puis la connexion, la déconnexion, le rafraîchissement et le retour à la démo.
+- Contrôler une période vide, une période inversée, la pagination et un vol annulé.
+- Vérifier les trajets hors carte, une observation incomplète et le passage de minuit UTC.
+- Vérifier un scénario sans historique, une erreur de validation et un modèle indisponible.
+- Contrôler la navigation clavier, la fermeture de la fiche avec Échap et le défilement sur mobile.
+
+## Export statique
+
+Le build produit `out/`. Servir les fichiers à la racine du site, avec résolution de `/historique` vers `/historique.html` lors d’un accès direct. Préserver les ressources générées par Next.js. Les chemins `/api/` doivent être traités avant toute règle de repli HTML.
+
+Les attributions cartographiques et licences figurent dans `public/credits.html`.

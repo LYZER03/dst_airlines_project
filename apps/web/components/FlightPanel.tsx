@@ -173,8 +173,8 @@ export default function FlightPanel({
           </div>
           {showInfo && (
             <div id="tip" className="popover">
-              Estimation simulée du risque d’arriver avec au moins 15 minutes de
-              retard. Vert en dessous de 30 %, orange de 30 à 64 %, rouge à
+              Estimation simulée du risque d’arriver avec plus de 15 minutes de
+              retard. Vert en dessous de 30 %, orange de 30 à moins de 65 %, rouge à
               partir de 65 %.
             </div>
           )}

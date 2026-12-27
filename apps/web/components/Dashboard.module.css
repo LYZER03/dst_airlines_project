@@ -1,0 +1,98 @@
+.workspace {
+  width: min(100%, 1220px);
+  min-width: 0;
+  margin: 0 auto auto;
+  padding-bottom: 32px;
+}
+.account, .filters, .bar, .pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.account, .bar { justify-content: space-between; }
+.account {
+  padding-bottom: 18px;
+  margin-bottom: 26px;
+  border-bottom: 1px solid #354760;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 14px;
+}
+.account a { color: #a4caff; }
+.account button, .pager button, .filters button {
+  background: #203251;
+  border-radius: 9px;
+  min-height: 42px;
+  padding: 0 14px;
+  color: white;
+}
+.account button:hover, .pager button:hover { background: #30476c; }
+.dashboard { margin-top: 20px; font-size: 14px; }
+.filters { align-items: end; margin-bottom: 16px; }
+.filters label {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 160px;
+  min-width: 0;
+  color: #c3d4ea;
+}
+.filters input, .filters select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  border: 1px solid #384963;
+  border-radius: 9px;
+  background: #101e32;
+  color: white;
+  padding: 0 10px;
+  font-size: 16px;
+}
+.filters button { height: 44px; background: #205ecd; }
+.filters button:hover { background: #2867dd; }
+.dashboard [role="alert"] { color: #ffc38c; }
+.scope, .note { line-height: 1.6; margin: 16px 0; color: #afc0db; }
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+.tiles div, .scroll {
+  border-radius: 14px;
+  border: 1px solid #2a3c55;
+  background: var(--panel);
+}
+.tiles div { padding: clamp(12px, 1.3vw, 22px); }
+.tiles dt { color: #b7c8e0; font-size: 13px; }
+.tiles dd {
+  margin: 10px 0 0;
+  font-size: clamp(19px, 1.9vw, 29px);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+.tiles div:nth-child(5) dd { color: #ffc06a; }
+.bar { margin: 26px 0 14px; }
+.bar h2 { margin: 0; font-size: 19px; }
+.pager button { padding: 0 10px; }
+.scroll { overflow-x: auto; }
+.scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.scroll th, .scroll td { padding: 14px 12px; font-weight: 450; }
+.scroll thead th { background: #192840; color: #c3d4ea; font-size: 13px; }
+.scroll tr > :nth-child(-n+2) { text-align: left; }
+.scroll tbody tr { border-top: 1px solid var(--line); }
+.scroll tbody tr:hover { background: #17253a; }
+.scroll meter { width: 70px; margin-right: 10px; vertical-align: middle; }
+@media (max-width: 1020px) {
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 580px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters button { flex: 1 1 100%; }
+  .account span { width: 100%; }
+}

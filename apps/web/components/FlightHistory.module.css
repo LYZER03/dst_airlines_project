@@ -1,0 +1,51 @@
+.switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.switcher button {
+  padding: 14px 18px;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+}
+.switcher button[aria-pressed="true"] {
+  border-color: var(--blue);
+  color: var(--ink);
+  background: #192d49;
+  border-radius: 9px 9px 0 0;
+}
+.open {
+  color: #96c5ff;
+  font-weight: 650;
+  min-height: 32px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.dialog {
+  background: var(--panel);
+  border: 1px solid #344964;
+  border-radius: 18px;
+  color: var(--ink);
+  padding: clamp(16px, 4vw, 28px);
+  width: min(94vw, 510px);
+  max-height: 90dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  box-shadow: var(--shadow);
+}
+.dialog::backdrop { background: #020a18c9; }
+.dialog > div:first-child { margin-top: 0; }
+.dialog button { width: 40px; height: 40px; border-radius: 9px; }
+.dialog strong { color: #8dbfff; font-size: 24px; }
+.dialog dl { margin-bottom: 0; }
+.dialog dl div {
+  padding: 12px 0;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--line);
+}
+.dialog dt { color: #acbbd1; }
+.dialog dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }

@@ -1,4 +1,6 @@
 import { Play, Pause } from "lucide-react";
+import Link from "next/link";
+import styles from "./HistorySession.module.css";
 type Controls = {
   paused: boolean;
   rate: number;
@@ -43,6 +45,9 @@ export function SimulationControls({
         Le temps et les positions évoluent à la vitesse choisie. Les vols se
         répètent à l’arrivée.
       </small>
+      <Link href="/historique" className={styles.entry}>
+        Accéder à l’historique CDG
+      </Link>
     </section>
   );
 }
