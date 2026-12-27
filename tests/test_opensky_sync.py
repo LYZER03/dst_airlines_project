@@ -49,9 +49,7 @@ def test_plan_partial_and_order(offline):
     db.bronze_schedules.distinct.return_value = ["2026-07-11", DAY, "2026-07-15"]
     pair = {"target_date_str": DAY, "direction": "arrival"}
     db.bronze_opensky.find.return_value = [{**pair, "_id": "a"}]
-    db.opensky_imports.find.return_value = [
-        {**pair, "observation_ids": ["a"], "unique_records": 1}
-    ]
+    db.opensky_imports.find.return_value = [{**pair, "observation_ids": ["a"], "unique_records": 1}]
     db.ingestion_logs.find.return_value = [{**pair, "status": "SUCCESS", "stored_records": 1}]
     assert server.plan(db, NOW) == [
         [DAY, "departure", "missing"],
