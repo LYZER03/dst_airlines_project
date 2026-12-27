@@ -2,11 +2,19 @@ import os
 import subprocess
 import unittest
 from datetime import datetime
+from pathlib import Path
 from unittest.mock import patch
 
 from infra.airflow.afklm_runner import command, run
 
 END = datetime.fromisoformat("2026-12-24T02:00:00+00:00")
+
+ENV = {
+    "DST_PROJECT_ROOT": str(Path(__file__).resolve().parents[1]),
+    "DST_AFKLM_DAILY_MODE": "execute",
+    "DST_ENV": "production",
+    "DST_PRODUCTION_ENABLED": "1",
+}
 
 
 class TestRunner(unittest.TestCase):
@@ -47,9 +55,22 @@ class TestRunner(unittest.TestCase):
             run("daily", END)
         call.assert_not_called()
 
-    @patch.dict(
-        os.environ, {"DST_PROJECT_ROOT": "/example", "DST_AFKLM_DAILY_MODE": "execute"}, clear=True
-    )
+    @patch("subprocess.run")
+    def test_execution_guards(self, call):
+        for job in ("daily", "backfill"):
+            for key, value in (
+                ("DST_ENV", "test"),
+                ("DST_PRODUCTION_ENABLED", "0"),
+                ("DST_CHECK_ONLY", "1"),
+                ("DST_PROJECT_ROOT", "relative"),
+            ):
+                env = {**ENV, "DST_AFKLM_BACKFILL_MODE": "execute", key: value}
+                with self.subTest(job=job, key=key), patch.dict(os.environ, env, clear=True):
+                    with self.assertRaises((ValueError, RuntimeError)):
+                        run(job, END)
+        call.assert_not_called()
+
+    @patch.dict(os.environ, ENV, clear=True)
     @patch("subprocess.run")
     def test_execution(self, call):
         run("backfill", END)

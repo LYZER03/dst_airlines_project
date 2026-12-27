@@ -38,7 +38,11 @@ def run(job: str, interval_end: datetime) -> None:
         return
     if mode != "execute":
         raise ValueError("Mode inconnu")
-    root = Path(os.environ["DST_PROJECT_ROOT"])
+    if os.getenv("DST_ENV") != "production" or os.getenv("DST_PRODUCTION_ENABLED") != "1":
+        raise RuntimeError("Exécution AF-KLM non autorisée")
+    if os.getenv("DST_CHECK_ONLY", "0") != "0":
+        raise RuntimeError("Contrôle seul incompatible avec une exécution AF-KLM")
+    root = Path(os.getenv("DST_PROJECT_ROOT", ""))
     if not root.is_absolute():
         raise ValueError("Chemin absolu requis")
     # Même copie du dépôt que cron pour partager logs/afklm.lock et le venv.
