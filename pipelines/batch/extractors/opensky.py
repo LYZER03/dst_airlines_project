@@ -13,9 +13,10 @@ FIELDS = {"arrival": "estArrivalAirport", "departure": "estDepartureAirport"}
 class FlightError(RuntimeError):
     """Diagnostic sans corps HTTP ni jeton."""
 
-    def __init__(self, message, status=None):
+    def __init__(self, message, status=None, retry_after=None):
         super().__init__(message)
         self.status = status
+        self.retry_after = retry_after
 
 
 def fetch_day(day: date, direction: str, auth: OpenSkyAuth) -> dict:
@@ -33,8 +34,12 @@ def fetch_day(day: date, direction: str, auth: OpenSkyAuth) -> dict:
         )
     except requests.RequestException:
         raise FlightError("Connexion OpenSky impossible") from None
+    if response.status_code == 429:
+        delay = response.headers.get("X-Rate-Limit-Retry-After-Seconds")
+        wait = int(delay) if isinstance(delay, str) and delay.isdecimal() else 86400
+        raise FlightError("HTTP 429 | quota OpenSky", 429, max(60, wait))
     if response.status_code == 404:
-        raise FlightError("HTTP 404 | aucune donnée retournée pour cette période")
+        raise FlightError("HTTP 404 | aucune donnée retournée pour cette période", 404)
     if response.status_code != 200:
         raise FlightError(f"HTTP {response.status_code}", response.status_code)
     try:
