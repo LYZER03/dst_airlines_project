@@ -1,2 +1,3 @@
 -r base.txt
 kafka-python
+pydantic>=2,<3
