@@ -9,11 +9,12 @@ from sklearn.pipeline import Pipeline
 
 from .eda import training_mask
 from .preprocessing import TemporalSplit
-from .training import SEED, _validate_train, build_candidates
+from .training import SEED, _validate_train, build_candidates, logistic_params
+from .preprocessing import build_preprocessor
 
 SPACES = {
     "dummy": {},
-    "logistic": {"model__C": [0.01, 0.1, 1.0, 10.0], "model__class_weight": [None, "balanced"]},
+    "logistic": {**logistic_params(0.01, 0.1, 1.0, 10.0), "model__class_weight": [None, "balanced"]},
     "ridge": {"model__alpha": [0.01, 0.1, 1.0, 10.0, 100.0]},
     "random_forest": {
         "model__n_estimators": [100, 200],
@@ -84,9 +85,41 @@ def _search(name, pipe, x, y, folds, scoring, iterations, seed):
     return search.best_estimator_, search.best_params_, float(search.best_score_)
 
 
+def _fit_fixed_pair(train, valid, seed):
+    """Rejouer les choix de juillet. Aucun accès aux données de test."""
+    models = build_candidates(seed=seed)
+    clf = models.classifiers["logistic"]
+    reg = models.regressors["xgboost"]
+    logistic = {k: v[0] for k, v in logistic_params(10.0).items()}
+    logistic["model__class_weight"] = "balanced"
+    quantile = {
+        "model__objective": "reg:quantileerror",
+        "model__quantile_alpha": 0.5,
+        "model__n_estimators": 200,
+        "model__max_depth": 4,
+        "model__learning_rate": 0.05,
+    }
+    clf.set_params(prep=build_preprocessor(cyclic=True, include_month=False), **logistic)
+    reg.set_params(**quantile)
+    clf.fit(train.X, train.y_class)
+    reg.fit(train.X, train.y_minutes)
+    f1 = float(f1_score(valid.y_class, clf.predict(valid.X), zero_division=0))
+    mae = float(mean_absolute_error(valid.y_minutes, reg.predict(valid.X)))
+    if not np.isfinite([f1, mae]).all():
+        raise ValueError("Score non fini")
+    scores = [
+        dict(task="classification", model="logistic", metric="f1", cv=None,
+             params={**logistic, "cyclic": True, "include_month": False, "threshold": 0.5},
+             validation=f1),
+        dict(task="regression", model="xgboost", metric="mae_minutes", cv=None,
+             params={**quantile, "cyclic": False}, validation=mae),
+    ]
+    return Selection(clf, reg, "logistic", "xgboost", scores)
+
+
 def tune_and_select(
     split: TemporalSplit, *, n_splits=3, iterations=4, include_xgboost=True,
-    seed=SEED, simulated_lag_minutes=None
+    seed=SEED, simulated_lag_minutes=None, fixed_pair=False
 ):
     """Les gagnants restent ajustés sur le train. Aucun accès au test final.
 
@@ -107,6 +140,10 @@ def tune_and_select(
         raise ValueError("Mouvement commun au train et à la validation")
     if set(train.metadata["feature_version"]) != set(valid.metadata["feature_version"]):
         raise ValueError("Versions Gold incompatibles")
+    if fixed_pair:
+        if not include_xgboost:
+            raise ValueError("XGBoost requis pour le duo fixe")
+        return _fit_fixed_pair(train, valid, seed)
     folds = temporal_folds(
         train, n_splits=n_splits, simulated_lag_minutes=simulated_lag_minutes
     )

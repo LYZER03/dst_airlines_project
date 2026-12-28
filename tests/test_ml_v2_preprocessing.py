@@ -43,6 +43,18 @@ def sample():
     return Dataset(x, (minutes > 15).astype(int), minutes, meta)
 
 
+def test_cyclic_without_month_across_calendar():
+    x = sample().X
+    full = build_preprocessor(cyclic=True).fit(x)
+    prep = build_preprocessor(cyclic=True, include_month=False).fit(x)
+    names = full.get_feature_names_out()
+    expected = full.transform(x)[:, names != "numeric__scheduled_month_utc"]
+    assert expected.shape[1] == len(names) - 1
+    assert tuple(prep.feature_names_in_) == MODEL_COLUMNS
+    for month in range(1, 13):
+        np.testing.assert_allclose(prep.transform(x.assign(scheduled_month_utc=month)), expected)
+
+
 def test_boundaries_and_delayed_labels():
     parts = split_dataset(sample(), **CUTS)
     assert parts.train.X.index.tolist() == [0]

@@ -41,6 +41,20 @@ def test_independent_pipelines():
     assert all(not hasattr(p.named_steps["prep"], "transformers_") for p in pipes)
 
 
+def test_month_excluded_only_from_classifiers():
+    x = sample().X.assign(scheduled_month_utc=[6, 7] * 3)
+    other = x.assign(scheduled_month_utc=12)
+    models = training.build_candidates(include_xgboost=False)
+    for pipe in models.classifiers.values():
+        prep = pipe["prep"].fit(x)
+        assert tuple(prep.feature_names_in_) == MODEL_COLUMNS
+        np.testing.assert_array_equal(prep.transform(x), prep.transform(other))
+    for pipe in models.regressors.values():
+        prep = pipe["prep"].fit(x)
+        assert "numeric__scheduled_month_utc" in prep.get_feature_names_out()
+        assert not np.array_equal(prep.transform(x), prep.transform(other))
+
+
 def test_xgboost_configuration():
     models = training.build_candidates()
     assert models.classifiers["xgboost"].named_steps["model"].objective == "binary:logistic"
