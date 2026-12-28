@@ -41,6 +41,8 @@ def parse_args(argv=None):
     parser.add_argument("--folds", type=int, default=3)
     parser.add_argument("--iterations", type=int, default=4)
     parser.add_argument("--without-xgboost", action="store_true")
+    parser.add_argument("--fixed-pair", action="store_true",
+                        help="Logistique cyclique et XGBoost médian, sans recherche")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--diagnose", action="store_true", help="Lire Gold sans entraînement")
     actions.add_argument("--train", action="store_true", help="Lire Gold et ajuster sur train")
@@ -48,6 +50,8 @@ def parse_args(argv=None):
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--mlflow", action="store_true", help="Suivi local de l'évaluation finale")
     args = parser.parse_args(argv)
+    if args.fixed_pair and args.without_xgboost:
+        parser.error("--fixed-pair exige XGBoost")
     if args.validation_start >= args.test_start:
         parser.error("La validation doit précéder le test")
     if args.horizon_minutes < 0 or args.folds < 2 or args.iterations < 1:
@@ -70,7 +74,8 @@ def run(argv=None):
         "test_start": args.test_start.isoformat(),
         "simulated_lag_minutes": lag,
         "folds": args.folds,
-        "iterations": args.iterations,
+        "iterations": 0 if args.fixed_pair else args.iterations,
+        "fixed_pair": args.fixed_pair,
         "include_xgboost": not args.without_xgboost,
         "seed": SEED,
     }
@@ -107,6 +112,7 @@ def run(argv=None):
         split,
         n_splits=args.folds,
         iterations=args.iterations,
+        fixed_pair=args.fixed_pair,
         include_xgboost=not args.without_xgboost,
         seed=SEED,
         simulated_lag_minutes=lag,
