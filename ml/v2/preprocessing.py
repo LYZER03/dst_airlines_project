@@ -82,7 +82,23 @@ def _normalize_nulls(frame):
     return frame.astype(object).where(frame.notna(), np.nan)
 
 
-def build_preprocessor():
+CLOCK = ("scheduled_hour_utc", "scheduled_isodow_utc")
+
+
+def _cyclic(frame):
+    hour = frame[CLOCK[0]].to_numpy(dtype=float)
+    day = frame[CLOCK[1]].to_numpy(dtype=float) - 1
+    return np.column_stack([
+        np.sin(2 * np.pi * hour / 24), np.cos(2 * np.pi * hour / 24),
+        np.sin(2 * np.pi * day / 7), np.cos(2 * np.pi * day / 7),
+    ])
+
+
+def _clock_names(transformer, input_features):
+    return ["hour_sin", "hour_cos", "day_sin", "day_cos"]
+
+
+def build_preprocessor(*, cyclic=False):
     """Transformer neuf variables. Ajuster dans chaque pipeline sur son train uniquement."""
     numeric = Pipeline(
         [
@@ -100,10 +116,11 @@ def build_preprocessor():
             ("encode", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
         ]
     )
-    return ColumnTransformer(
-        [
-            ("numeric", numeric, list(NUMERIC)),
-            ("categorical", categorical, list(CATEGORIES)),
-        ],
-        remainder="drop",
-    )
+    transformers = [
+        ("numeric", numeric, list(NUMERIC)),
+        ("categorical", categorical, list(CATEGORIES)),
+    ]
+    if cyclic:
+        clock = FunctionTransformer(_cyclic, feature_names_out=_clock_names)
+        transformers.append(("clock", clock, list(CLOCK)))
+    return ColumnTransformer(transformers, remainder="drop")

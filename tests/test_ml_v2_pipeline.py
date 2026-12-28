@@ -61,6 +61,7 @@ def test_offline_plan(mocks):
 @pytest.mark.parametrize(
     "extra",
     [
+        ["--fixed-pair", "--without-xgboost"],
         ["--final"],
         ["--train", "--final"],
         ["--train", "--mlflow"],
@@ -84,6 +85,15 @@ def test_validation_only(mocks):
     assert mocks["extract_dataset"].call_args.kwargs["allow_simulated_history"] is False
     assert mocks["tune_and_select"].call_args.kwargs["include_xgboost"] is False
     mocks["_connect_test"].return_value.close.assert_called_once()
+    mocks["evaluate_final"].assert_not_called()
+    mocks["save_run"].assert_not_called()
+
+
+def test_fixed_validation_only(mocks):
+    report = driver.run(ARGS + ["--train", "--fixed-pair"])
+    assert report["configuration"]["fixed_pair"]
+    assert report["configuration"]["iterations"] == 0
+    assert mocks["tune_and_select"].call_args.kwargs["fixed_pair"]
     mocks["evaluate_final"].assert_not_called()
     mocks["save_run"].assert_not_called()
 

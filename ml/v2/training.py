@@ -16,6 +16,13 @@ from .preprocessing import TemporalSplit, build_preprocessor
 SEED = 42
 
 
+def logistic_params(*values):
+    """Garder la même régularisation sur les deux API scikit-learn."""
+    if "alpha" in LogisticRegression().get_params():
+        return {"model__alpha": [1.0 / c for c in values]}
+    return {"model__C": list(values)}
+
+
 @dataclass(frozen=True)
 class Candidates:
     classifiers: dict[str, Pipeline]

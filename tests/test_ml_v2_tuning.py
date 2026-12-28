@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import joblib
 import numpy as np
 import pandas as pd
 import pytest
@@ -74,6 +75,35 @@ def test_no_final_test_access(monkeypatch):
     assert result.regressor_name == "ridge"
     assert len(result.scores) == 6
     result.classifier.predict.assert_called_once_with(split.validation.X)
+
+
+def test_fixed_pair_roundtrip(tmp_path):
+    split = SimpleNamespace(train=sample("2026-07-01", 8), validation=sample("2026-08-01", 2))
+    for part in (split.train, split.validation):
+        part.X["direction"] = ["arrival", "departure"] * (len(part.X) // 2)
+        part.X["departure_airport"] = ["NCE", "CDG"] * (len(part.X) // 2)
+        part.X["arrival_airport"] = ["CDG", "NCE"] * (len(part.X) // 2)
+        part.X["scheduled_hour_utc"] = [0, 6] * (len(part.X) // 2)
+    result = tuning.tune_and_select(split, fixed_pair=True)
+    assert (result.classifier_name, result.regressor_name) == ("logistic", "xgboost")
+    clf, reg = result.classifier, result.regressor
+    x = split.validation.X
+    base = reg["prep"].transform(x)
+    enriched = clf["prep"].transform(x)
+    np.testing.assert_allclose(enriched[:, :-4], base)
+    np.testing.assert_allclose(enriched[:2, -4:], [[0, 1, 0, 1], [1, 0, 0, 1]], atol=1e-10)
+    params = clf["model"].get_params()
+    assert params["class_weight"] == "balanced"
+    assert params["alpha"] == 0.1 if "alpha" in params else params["C"] == 10.0
+    assert reg["model"].objective == "reg:quantileerror"
+    assert reg["model"].get_params()["quantile_alpha"] == 0.5
+    for name, pipe in (("classifier", clf), ("regressor", reg)):
+        path = tmp_path / (name + ".joblib")
+        joblib.dump(pipe, path)
+        loaded = joblib.load(path)
+        assert tuple(loaded.feature_names_in_) == MODEL_COLUMNS
+        assert list(loaded.named_steps) == ["prep", "model"]
+        np.testing.assert_allclose(loaded.predict(x), pipe.predict(x))
 
 
 def test_reject_overlap():
