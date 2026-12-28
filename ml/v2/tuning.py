@@ -99,7 +99,7 @@ def _fit_fixed_pair(train, valid, seed):
         "model__max_depth": 4,
         "model__learning_rate": 0.05,
     }
-    clf.set_params(prep=build_preprocessor(cyclic=True), **logistic)
+    clf.set_params(prep=build_preprocessor(cyclic=True, include_month=False), **logistic)
     reg.set_params(**quantile)
     clf.fit(train.X, train.y_class)
     reg.fit(train.X, train.y_minutes)
@@ -109,7 +109,8 @@ def _fit_fixed_pair(train, valid, seed):
         raise ValueError("Score non fini")
     scores = [
         dict(task="classification", model="logistic", metric="f1", cv=None,
-             params={**logistic, "cyclic": True, "threshold": 0.5}, validation=f1),
+             params={**logistic, "cyclic": True, "include_month": False, "threshold": 0.5},
+             validation=f1),
         dict(task="regression", model="xgboost", metric="mae_minutes", cv=None,
              params={**quantile, "cyclic": False}, validation=mae),
     ]

@@ -90,7 +90,10 @@ def test_fixed_pair_roundtrip(tmp_path):
     x = split.validation.X
     base = reg["prep"].transform(x)
     enriched = clf["prep"].transform(x)
-    np.testing.assert_allclose(enriched[:, :-4], base)
+    month = "numeric__scheduled_month_utc"
+    names = reg["prep"].get_feature_names_out()
+    assert month in names and month not in clf["prep"].get_feature_names_out()
+    np.testing.assert_allclose(enriched[:, :-4], base[:, names != month])
     np.testing.assert_allclose(enriched[:2, -4:], [[0, 1, 0, 1], [1, 0, 0, 1]], atol=1e-10)
     params = clf["model"].get_params()
     assert params["class_weight"] == "balanced"
@@ -104,6 +107,9 @@ def test_fixed_pair_roundtrip(tmp_path):
         assert tuple(loaded.feature_names_in_) == MODEL_COLUMNS
         assert list(loaded.named_steps) == ["prep", "model"]
         np.testing.assert_allclose(loaded.predict(x), pipe.predict(x))
+        if name == "classifier":
+            other = x.assign(scheduled_month_utc=12)
+            np.testing.assert_array_equal(loaded.predict_proba(x), loaded.predict_proba(other))
 
 
 def test_reject_overlap():

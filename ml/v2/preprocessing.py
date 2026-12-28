@@ -98,7 +98,7 @@ def _clock_names(transformer, input_features):
     return ["hour_sin", "hour_cos", "day_sin", "day_cos"]
 
 
-def build_preprocessor(*, cyclic=False):
+def build_preprocessor(*, cyclic=False, include_month=True):
     """Transformer neuf variables. Ajuster dans chaque pipeline sur son train uniquement."""
     numeric = Pipeline(
         [
@@ -116,8 +116,10 @@ def build_preprocessor(*, cyclic=False):
             ("encode", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
         ]
     )
+    # Conserver le contrat Gold à neuf entrées, même sans le mois en classification.
+    columns = [c for c in NUMERIC if include_month or c != "scheduled_month_utc"]
     transformers = [
-        ("numeric", numeric, list(NUMERIC)),
+        ("numeric", numeric, columns),
         ("categorical", categorical, list(CATEGORIES)),
     ]
     if cyclic:

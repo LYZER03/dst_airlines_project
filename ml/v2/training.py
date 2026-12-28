@@ -29,9 +29,10 @@ class Candidates:
     regressors: dict[str, Pipeline]
 
 
-def _pipeline(model):
+def _pipeline(model, *, include_month=True):
     # Aucun partage de transformateur ajusté entre modèles ou fenêtres temporelles.
-    return Pipeline([("prep", build_preprocessor()), ("model", model)])
+    prep = build_preprocessor(include_month=include_month)
+    return Pipeline([("prep", prep), ("model", model)])
 
 
 def build_candidates(*, include_xgboost=True, seed=SEED):
@@ -69,7 +70,9 @@ def build_candidates(*, include_xgboost=True, seed=SEED):
             objective="reg:squarederror", eval_metric="mae", **params
         )
     return Candidates(
-        classifiers={name: _pipeline(model) for name, model in classifiers.items()},
+        classifiers={
+            name: _pipeline(model, include_month=False) for name, model in classifiers.items()
+        },
         regressors={name: _pipeline(model) for name, model in regressors.items()},
     )
 
