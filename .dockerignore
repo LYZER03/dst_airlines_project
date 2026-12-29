@@ -4,6 +4,8 @@
 !services/backend/*.py
 !services/backend/routers/
 !services/backend/routers/*.py
+!services/backend/v2/
+!services/backend/v2/*.py
 !services/backend/requirements.txt
 !shared/
 !shared/*.py
