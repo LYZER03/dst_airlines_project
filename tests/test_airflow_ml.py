@@ -37,6 +37,46 @@ def test_diagnostic(worker):
     assert "--diagnose" in args and "--train" not in args
     assert "--final" not in args and "--mlflow" not in args
     assert "--simulated-lag-minutes" not in args
+    assert "--fixed-pair" not in args
+
+
+@pytest.mark.parametrize("mode", ["diagnose", "train", "final"])
+def test_fixed_pair(worker, tmp_path, mode):
+    os.environ.update(DST_ML_MODE=mode, DST_ML_FIXED_PAIR="1")
+    if mode == "final":
+        os.environ.update(DST_ML_FINAL_RUN_ID=RUN, DST_ML_OUTPUT_DIR=str(tmp_path / "models"))
+    run(RUN, 1)
+    worker.assert_called_once()
+    args = worker.call_args.args[0]
+    assert args.count("--fixed-pair") == 1
+    assert "--without-xgboost" not in args
+    assert "--simulated-lag-minutes" not in args
+    assert ("--train" in args) == (mode != "diagnose")
+    assert ("--diagnose" in args) == (mode == "diagnose")
+    assert ("--final" in args) == (mode == "final")
+    assert ("--mlflow" in args) == (mode == "final")
+
+
+def test_fixed_pair_simulation(worker):
+    os.environ.update(DST_ML_MODE="simulate", DST_ML_FIXED_PAIR="1")
+    run(RUN, 1)
+    worker.assert_not_called()
+
+
+def test_fixed_pair_requires_xgboost(worker):
+    os.environ.update(DST_ML_FIXED_PAIR="1", DST_ML_XGBOOST="0")
+    with pytest.raises(ValueError, match="XGBoost"):
+        run(RUN, 1)
+    worker.assert_not_called()
+
+
+def test_fixed_pair_final_requires_confirmation(worker, tmp_path):
+    os.environ.update(
+        DST_ML_FIXED_PAIR="1", DST_ML_MODE="final", DST_ML_OUTPUT_DIR=str(tmp_path / "models")
+    )
+    with pytest.raises(ValueError, match="non confirm"):
+        run(RUN, 1)
+    worker.assert_not_called()
 
 
 def test_train(worker):
@@ -59,6 +99,7 @@ def test_train(worker):
     ("DST_ML_FOLDS", "1"),
     ("DST_ML_ITERATIONS", "0"),
     ("DST_ML_XGBOOST", "yes"),
+    ("DST_ML_FIXED_PAIR", "yes"),
 ])
 def test_invalid_config(worker, key, value):
     os.environ[key] = value

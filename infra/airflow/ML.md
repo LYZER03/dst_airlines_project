@@ -23,9 +23,16 @@ même copie figée, le même code, les mêmes dépendances et les mêmes paramè
 - DST_GOLD_TEST_PORT et DST_GOLD_HORIZON_MINUTES identiques au traitement Gold.
   Authentification par PGUSER et fichier local protégé PGPass via PGPASSFILE.
 - DST_ML_VALIDATION_START et DST_ML_TEST_START explicites au format ISO avec
-  fuseau. La validation précède le test. Aucune date n’est déduite des 39 jours.
+  fuseau. La validation précède le test. Aucune date n’est déduite du nombre de journées disponibles.
 - DST_ML_FOLDS et DST_ML_ITERATIONS reprennent les défauts de P3, 3 et 4.
   DST_ML_XGBOOST vaut 1 par défaut, 0 pour exclure cette famille.
+- DST_ML_FIXED_PAIR vaut 0 par défaut. Avec 1, le worker transmet
+  `--fixed-pair` et exige DST_ML_XGBOOST=1. En mode train ou final, il utilise
+  la régression logistique cyclique sans mois et XGBoost quantile (médiane).
+  DST_ML_ITERATIONS reste un entier positif, sans effet sur ce choix.
+  Le mode diagnose ne lance aucun entraînement.
+- Le mode simulate reste sans effet métier, même avec DST_ML_FIXED_PAIR=1.
+  Une copie Gold portant le suffixe `-simlag60` reste incompatible.
 - Aucun délai simulé. Le pipeline vérifie la compatibilité avec l’horizon Gold.
 
 ## Évaluation finale uniquement
