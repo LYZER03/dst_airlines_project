@@ -1,5 +1,4 @@
 import hashlib
-import os
 from datetime import UTC, date, datetime
 from unittest.mock import Mock, patch
 
