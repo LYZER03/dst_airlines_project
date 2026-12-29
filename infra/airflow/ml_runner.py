@@ -56,6 +56,13 @@ def run(run_id: str, try_number: int) -> None:
     xgb = os.getenv("DST_ML_XGBOOST", "1")
     if xgb not in ("0", "1"):
         raise ValueError("DST_ML_XGBOOST doit valoir 0 ou 1")
+    fixed = os.getenv("DST_ML_FIXED_PAIR", "0")
+    if fixed not in ("0", "1"):
+        raise ValueError("DST_ML_FIXED_PAIR doit valoir 0 ou 1")
+    if fixed == "1":
+        if xgb == "0":
+            raise ValueError("DST_ML_FIXED_PAIR exige XGBoost")
+        args.append("--fixed-pair")
     if xgb == "0":
         args.append("--without-xgboost")
 

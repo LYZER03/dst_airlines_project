@@ -16,15 +16,23 @@ from .preprocessing import TemporalSplit, build_preprocessor
 SEED = 42
 
 
+def logistic_params(*values):
+    """Garder la même régularisation sur les deux API scikit-learn."""
+    if "alpha" in LogisticRegression().get_params():
+        return {"model__alpha": [1.0 / c for c in values]}
+    return {"model__C": list(values)}
+
+
 @dataclass(frozen=True)
 class Candidates:
     classifiers: dict[str, Pipeline]
     regressors: dict[str, Pipeline]
 
 
-def _pipeline(model):
+def _pipeline(model, *, include_month=True):
     # Aucun partage de transformateur ajusté entre modèles ou fenêtres temporelles.
-    return Pipeline([("prep", build_preprocessor()), ("model", model)])
+    prep = build_preprocessor(include_month=include_month)
+    return Pipeline([("prep", prep), ("model", model)])
 
 
 def build_candidates(*, include_xgboost=True, seed=SEED):
@@ -62,7 +70,9 @@ def build_candidates(*, include_xgboost=True, seed=SEED):
             objective="reg:squarederror", eval_metric="mae", **params
         )
     return Candidates(
-        classifiers={name: _pipeline(model) for name, model in classifiers.items()},
+        classifiers={
+            name: _pipeline(model, include_month=False) for name, model in classifiers.items()
+        },
         regressors={name: _pipeline(model) for name, model in regressors.items()},
     )
 
