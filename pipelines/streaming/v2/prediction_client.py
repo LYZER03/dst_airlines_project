@@ -6,6 +6,7 @@ import re
 import requests
 
 from shared.api_v2 import ModelInfo, PredictionOutput
+from shared.replay_policy import history_allowed
 
 from .contracts import ReplayEvent
 
@@ -117,10 +118,16 @@ class PredictionClient:
     def model_info(self) -> ModelInfo:
         if self._model is None:
             info = _validate(ModelInfo, self._authorized("GET", "/v2/model/info"))
-            if info.history_mode != "strict" or not info.classifier or not info.regressor:
-                raise PredictionError("Modèle de rejeu incompatible")
-            self._model = info
-        return self._model.model_copy()
+        else:
+            info = self._model
+        if (
+            not history_allowed(info.feature_version, info.horizon_minutes, info.history_mode)
+            or not info.classifier
+            or not info.regressor
+        ):
+            raise PredictionError("Modèle de rejeu incompatible")
+        self._model = info
+        return info.model_copy()
 
     def predict(self, event: ReplayEvent) -> PredictionOutput:
         info = self.model_info()

@@ -117,3 +117,50 @@ def test_wrong_feature_order(archive, monkeypatch):
         models.get_models()
     assert exc.value.status_code == 503
     assert models._load.cache_info().currsize == 0
+
+
+def simulated_archive(root, lag=60):
+    for name in ("evaluation.json", "metadata.json"):
+        path = root / name
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["feature_version"] = "2026.1-h60-rolling-simlag60"
+        data["configuration"]["simulated_lag_minutes"] = lag
+        if name == "metadata.json":
+            data["history_mode"] = "simulated"
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_simulated_archive_cache_revocation(archive, monkeypatch):
+    root, loader = archive
+    simulated_archive(root)
+    monkeypatch.setenv("DST_ENV", "test")
+    monkeypatch.setenv("DST_PRODUCTION_ENABLED", "0")
+    monkeypatch.delenv("DST_STREAMING_ALLOW_SIMULATED", raising=False)
+    with pytest.raises(HTTPException) as exc:
+        models.get_models()
+    assert exc.value.status_code == 503
+    loader.assert_not_called()
+    monkeypatch.setenv("DST_STREAMING_ALLOW_SIMULATED", "1")
+    monkeypatch.setattr(models, "check_is_fitted", MagicMock())
+    loader.side_effect = [fake_pipeline(LogisticRegression()), fake_pipeline(Ridge())]
+    pair = models.get_models()
+    assert pair.info.history_mode == "simulated"
+    assert models.get_models() is pair
+    monkeypatch.setenv("DST_ENV", "production")
+    with pytest.raises(HTTPException) as exc:
+        models.get_models()
+    assert exc.value.status_code == 503
+    assert loader.call_count == 2
+
+
+@pytest.mark.parametrize("lag", [None, 0, 30, "60", 60.0])
+def test_wrong_simulated_lag_before_load(archive, monkeypatch, lag):
+    root, loader = archive
+    simulated_archive(root, lag)
+    monkeypatch.setenv("DST_ENV", "test")
+    monkeypatch.setenv("DST_PRODUCTION_ENABLED", "0")
+    monkeypatch.setenv("DST_STREAMING_ALLOW_SIMULATED", "1")
+    with pytest.raises(HTTPException) as exc:
+        models.get_models()
+    assert exc.value.status_code == 503
+    loader.assert_not_called()

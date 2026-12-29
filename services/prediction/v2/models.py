@@ -21,6 +21,7 @@ from sklearn.utils.validation import check_is_fitted
 
 from pipelines.batch.gold.features import MODEL_COLUMNS
 from shared.api_v2 import ModelInfo
+from shared.replay_policy import history_allowed, simulation_enabled
 
 LOG = logging.getLogger(__name__)
 CLASSIFIERS = {
@@ -62,13 +63,19 @@ def _info(root):
         history_mode=meta["history_mode"],
         horizon_minutes=config["horizon_minutes"],
     )
-    if info.history_mode != "strict" or config["simulated_lag_minutes"] is not None:
+    if not history_allowed(info.feature_version, info.horizon_minutes, info.history_mode):
         raise ValueError("Historique simulé réservé aux expériences")
+    lag = config["simulated_lag_minutes"]
+    if info.history_mode == "simulated":
+        if type(lag) is not int or lag != 60:
+            raise ValueError("Latence simulée incompatible")
+    elif lag is not None:
+        raise ValueError("Latence interdite en mode strict")
     prefix = f"2026.1-h{info.horizon_minutes}-"
     if not info.feature_version.startswith(prefix):
         raise ValueError("Version ou horizon incohérent")
     mode = info.feature_version[len(prefix):]
-    if mode != "rolling" and datetime.fromisoformat(mode).utcoffset() is None:
+    if info.history_mode == "strict" and mode != "rolling" and datetime.fromisoformat(mode).utcoffset() is None:
         raise ValueError("Coupure sans fuseau")
     if meta["source"] != "dst_gold.gold_ml_features_v2 + dst_gold.gold_movements":
         raise ValueError("Source Gold incompatible")
@@ -96,12 +103,14 @@ def _pipeline(path, expected):
 
 
 @lru_cache(maxsize=1)
-def _load(archive: str) -> Models:
+def _load(archive: str, simulation_permitted: bool) -> Models:
     path = Path(archive)
     if not path.is_absolute() or path.drive.startswith("\\\\") or path.is_symlink():
         raise ValueError("Chemin local absolu requis")
     root = path.resolve(strict=True)
     info = _info(root)
+    if info.history_mode == "simulated" and not simulation_permitted:
+        raise ValueError("Archive expérimentale interdite")
     classifier_path = _file(root, "classifier.joblib")
     regressor_path = _file(root, "regressor.joblib")
     clf = _pipeline(classifier_path, CLASSIFIERS[info.classifier])
@@ -116,7 +125,8 @@ def get_models() -> Models:
     archive = os.environ.get("DST_ML_V2_ARCHIVE")
     if archive:
         try:
-            return _load(archive)
+            # Une autorisation retirée doit aussi invalider un résultat en cache.
+            return _load(archive, simulation_enabled())
         except Exception as error:
             LOG.warning("Archive ML V2 indisponible (%s)", type(error).__name__)
     raise HTTPException(status_code=503, detail="Modèles ML V2 indisponibles")

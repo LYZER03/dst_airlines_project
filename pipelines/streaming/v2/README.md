@@ -212,3 +212,23 @@ afficher le contenu du message.
 Reprendre avec le même groupe et la même archive après correction. Changer
 l’identifiant d’archive modifie aussi le groupe et le périmètre de déduplication.
 Les métadonnées du modèle ne suffisent pas à certifier l’identité de l’archive.
+
+
+## Rejeu expérimental isolé (P7.9)
+
+Seule la version Gold 2026.1-h60-rolling-simlag60 est admise en mode
+simulated, avec horizon et latence de 60 minutes. Ce rejeu rétrospectif
+ne mesure pas les performances en temps réel. Aucun changement de version
+Gold, de clé Kafka ou de schéma SQL.
+
+Pour cet essai uniquement, définir simultanément DST_ENV=test,
+DST_PRODUCTION_ENABLED=0 et DST_STREAMING_ALLOW_SIMULATED=1 dans chaque
+processus concerné (producteur, consommateur et API de prédiction de test).
+Conserver les protections JWT, publication, consommation et écriture.
+Utiliser une instance locale distincte de l'API avec l'archive P3 vérifiée.
+Une requête HTTP ou un message Kafka ne peut pas activer ce mode.
+
+Commencer par --validate-test sans publication. Vérifier la concordance
+de la version, du mode, de l'horizon et de l'identifiant d'archive avant
+le rejeu. Arrêter les processus de test et retirer l'option après l'essai.
+Ne pas définir cette option dans les services permanents ou dans Airflow.

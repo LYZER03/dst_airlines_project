@@ -159,3 +159,20 @@ def test_guards(offline, name, value):
     with pytest.raises(PredictionError):
         PredictionClient()
     offline.assert_not_called()
+
+
+def test_simulated_prediction_and_cached_info(offline, event, monkeypatch):
+    version = "2026.1-h60-rolling-simlag60"
+    monkeypatch.setenv("DST_PRODUCTION_ENABLED", "0")
+    monkeypatch.setenv("DST_STREAMING_ALLOW_SIMULATED", "1")
+    info = {**INFO, "history_mode": "simulated", "feature_version": version}
+    sample = ReplayEvent.model_validate({**event.model_dump(), "feature_version": version})
+    offline.side_effect = [response(LOGIN), response(info), response({**RESULT, "model": info})]
+    with PredictionClient() as client:
+        assert client.predict(sample).model.history_mode == "simulated"
+        with pytest.raises(PredictionError):
+            client.predict(event)
+        monkeypatch.delenv("DST_STREAMING_ALLOW_SIMULATED")
+        with pytest.raises(PredictionError):
+            client.model_info()
+        assert offline.call_count == 3

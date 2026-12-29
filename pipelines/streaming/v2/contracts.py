@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from shared.api_v2 import Contract, Day, ModelInfo, PredictionInput
+from shared.replay_policy import SIMULATED_VERSION, history_allowed, simulation_enabled
 
 TOPIC = "dst.cdg.prediction.requests.v2"
 MAX_BYTES = 16_384
@@ -60,7 +61,10 @@ class ReplayEvent(Contract):
         if not self.feature_version.startswith(prefix):
             raise ValueError("Version Gold ou horizon incompatible")
         mode = self.feature_version[len(prefix):]
-        if mode != "rolling":
+        if self.feature_version == SIMULATED_VERSION:
+            if not simulation_enabled():
+                raise ValueError("Rejeu simulé non autorisé")
+        elif mode != "rolling":
             cutoff = datetime.fromisoformat(mode)
             if cutoff.utcoffset() is None or cutoff.isoformat() != mode:
                 raise ValueError("Coupure Gold invalide")
@@ -68,7 +72,7 @@ class ReplayEvent(Contract):
 
     def prediction_body(self, model: ModelInfo) -> dict:
         if (
-            model.history_mode != "strict"
+            not history_allowed(self.feature_version, self.horizon_minutes, model.history_mode)
             or model.feature_version != self.feature_version
             or model.horizon_minutes != self.horizon_minutes
         ):

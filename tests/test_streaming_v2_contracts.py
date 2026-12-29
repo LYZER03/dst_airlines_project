@@ -105,3 +105,30 @@ def test_corrupt_message(data):
     with pytest.raises(ValueError):
         decode(b"bad", raw)
     assert decode(key, json.dumps(data).encode()).movement_id == 42
+
+
+def test_simulated_round_trip_and_revocation(data, monkeypatch):
+    version = "2026.1-h60-rolling-simlag60"
+    data["feature_version"] = version
+    monkeypatch.setenv("DST_ENV", "test")
+    monkeypatch.setenv("DST_PRODUCTION_ENABLED", "0")
+    monkeypatch.delenv("DST_STREAMING_ALLOW_SIMULATED", raising=False)
+    with pytest.raises(ValueError):
+        ReplayEvent.model_validate(data)
+    monkeypatch.setenv("DST_STREAMING_ALLOW_SIMULATED", "1")
+    event = ReplayEvent.model_validate(data)
+    key, raw = encode(event)
+    assert decode(key, raw) == event
+    simulated = model(version).model_copy(update={"history_mode": "simulated"})
+    assert event.prediction_body(simulated) == event.payload.model_dump(mode="json")
+    with pytest.raises(ValueError):
+        event.prediction_body(model(version))
+    with pytest.raises(ValueError):
+        ReplayEvent.model_validate({**data, "feature_version": version + "0"})
+    monkeypatch.setenv("DST_PRODUCTION_ENABLED", "1")
+    with pytest.raises(ValueError):
+        decode(key, raw)
+    with pytest.raises(ValueError):
+        encode(event)
+    with pytest.raises(ValueError):
+        event.prediction_body(simulated)
