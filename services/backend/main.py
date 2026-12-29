@@ -8,11 +8,21 @@ from sqlalchemy import text
 
 from services.backend import auth
 from services.backend.routers import flights, predictions, weather
+from services.backend.v2 import flights as flights_v2
+from services.backend.v2 import stats as stats_v2
+from services.backend.v2 import weather as weather_v2
 from shared.database import get_mongo_client, get_postgres_engine
 
 app = FastAPI(
     title="DST Airlines - Backend API Sécurisée",
-    description="API de données sécurisée : vols historiques, prédictions temps réel.",
+    description=(
+        "Pour les routes V2, utilisez **POST /login**, puis collez le JWT seul dans "
+        "**Authorize**. Les données proviennent de la copie Gold de test en lecture seule.\n\n"
+        "Les dates de 2026 sont inclusives. Les vols et indicateurs journaliers suivent "
+        "la date AF-KLM. Le trafic et la météo suivent l’horaire prévu en UTC.\n\n"
+        "Un retard dépasse strictement 15 minutes. Les taux sont des fractions de 0 à 1. "
+        "Les listes paginées acceptent limit (50 par défaut, 500 maximum) et offset (dès 0)."
+    ),
     version="1.1.0",
 )
 
@@ -46,5 +56,8 @@ def health():
     }
 
 
-for router in (auth.router, flights.router, predictions.router, weather.router):
+for router in (auth.router, flights.router, predictions.router, weather.router, flights_v2.router):
     app.include_router(router)
+
+app.include_router(stats_v2.router)
+app.include_router(weather_v2.router)

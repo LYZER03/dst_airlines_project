@@ -20,7 +20,7 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_routes(self):
         for service, expected in {
-            "prediction": {"/", "/health", "/predict"},
+            "prediction": {"/", "/health", "/predict", "/v2/predict", "/v2/model/info"},
             "backend": {
                 "/",
                 "/health",
@@ -33,6 +33,13 @@ class ArchitectureTests(unittest.TestCase):
                 "/predictions/live",
                 "/predictions/stats",
                 "/weather/latest",
+                "/v2/flights",
+                "/v2/flights/{movement_id}",
+                "/v2/stats/overview",
+                "/v2/stats/daily",
+                "/v2/stats/routes",
+                "/v2/stats/traffic",
+                "/v2/weather",
             },
         }.items():
             with patch.dict(os.environ, {"JWT_SECRET": "offline-only" * 4}):

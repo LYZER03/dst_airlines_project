@@ -3,7 +3,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "DST Airlines · Suivi des vols",
   description:
-    "Simulation interactive des vols en Europe et du risque de retard.",
+    "Carte des vols simulés en Europe et historique de Paris-CDG en 2026.",
   icons: { icon: "/brand.svg" },
 };
 export const viewport: Viewport = {

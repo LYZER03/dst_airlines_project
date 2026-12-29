@@ -71,7 +71,7 @@ jobs:
       - name: Verify the backend image
         run: |
           docker build -f services/backend/Dockerfile -t dst-backend:ci .
-          docker run --rm -e JWT_SECRET=ci-only-backend dst-backend:ci python -c 'from services.backend.main import app; assert len(app.openapi()["paths"]) == 11'
+          docker run --rm -e JWT_SECRET=ci-only-backend dst-backend:ci python -c 'from services.backend.main import app; paths = app.openapi()["paths"]; assert len(paths) == 18 and sum(p.startswith("/v2/") for p in paths) == 7'
   windows-notebook:
     runs-on: windows-latest
     timeout-minutes: 15
