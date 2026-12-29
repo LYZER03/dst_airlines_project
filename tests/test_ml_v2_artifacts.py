@@ -43,7 +43,9 @@ def case(tmp_path, monkeypatch):
         "feature_version": version,
         "first_decision": instant,
         "last_decision": instant,
-        "metrics": {"overall": {"support": 1, "roc_auc": None, "confusion_matrix": [[1, 0], [0, 0]]}},
+        "metrics": {
+            "overall": {"support": 1, "roc_auc": None, "confusion_matrix": [[1, 0], [0, 0]]}
+        },
     }
     return dict(
         selection=selection, split=split, evaluation=report, importance={}, output_dir=tmp_path

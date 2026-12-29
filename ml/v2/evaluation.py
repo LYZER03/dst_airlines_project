@@ -46,10 +46,12 @@ def _metrics(y, minutes, predicted, probability, estimates):
         "positives": positives,
         "accuracy": float(np.mean(y == predicted)),
         "precision": float(precision_score(y, predicted, zero_division=0))
-        if predicted.any() else None,
+        if predicted.any()
+        else None,
         "recall": float(recall_score(y, predicted, zero_division=0)) if positives else None,
         "f1": float(f1_score(y, predicted, zero_division=0))
-        if positives or predicted.any() else None,
+        if positives or predicted.any()
+        else None,
         "roc_auc": float(roc_auc_score(y, probability)) if 0 < positives < len(y) else None,
         "confusion_matrix": confusion_matrix(y, predicted, labels=[0, 1]).tolist(),
         "mae_minutes": float(mean_absolute_error(minutes, estimates)),

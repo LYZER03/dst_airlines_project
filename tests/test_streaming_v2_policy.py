@@ -16,7 +16,13 @@ OPT_IN = {
 class ReplayPolicyTests(unittest.TestCase):
     def test_require_every_setting(self):
         for key in OPT_IN:
-            for value in (None, "", "production", "true", "1" if key != "DST_STREAMING_ALLOW_SIMULATED" else "0"):
+            for value in (
+                None,
+                "",
+                "production",
+                "true",
+                "1" if key != "DST_STREAMING_ALLOW_SIMULATED" else "0",
+            ):
                 env = OPT_IN.copy()
                 if value is None:
                     del env[key]

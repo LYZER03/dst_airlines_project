@@ -80,7 +80,9 @@ def test_missing_weather(logged):
     assert client.get(URL).json()["data"][0]["weather_status"] == "missing"
 
 
-@pytest.mark.parametrize("query", ["", "?day=2025-01-01", "?day=2026-02-30", "?day=2026-06-01&hour=24"])
+@pytest.mark.parametrize(
+    "query", ["", "?day=2025-01-01", "?day=2026-02-30", "?day=2026-06-01&hour=24"]
+)
 def test_invalid_filter(logged, query):
     client, session, _ = logged
     assert client.get("/v2/weather" + query).status_code == 422

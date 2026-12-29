@@ -14,7 +14,10 @@ from .preprocessing import build_preprocessor
 
 SPACES = {
     "dummy": {},
-    "logistic": {**logistic_params(0.01, 0.1, 1.0, 10.0), "model__class_weight": [None, "balanced"]},
+    "logistic": {
+        **logistic_params(0.01, 0.1, 1.0, 10.0),
+        "model__class_weight": [None, "balanced"],
+    },
     "ridge": {"model__alpha": [0.01, 0.1, 1.0, 10.0, 100.0]},
     "random_forest": {
         "model__n_estimators": [100, 200],
@@ -50,7 +53,9 @@ def temporal_folds(train, *, n_splits=3, simulated_lag_minutes=None):
     days = decision.dt.tz_convert("UTC").dt.normalize()
     unique = days.drop_duplicates().reset_index(drop=True)
     if len(unique) <= n_splits:
-        raise ValueError(f"Journées insuffisantes : {len(unique)} disponibles, {n_splits + 1} requises")
+        raise ValueError(
+            f"Journées insuffisantes : {len(unique)} disponibles, {n_splits + 1} requises"
+        )
     folds = []
     for _, future in TimeSeriesSplit(n_splits=n_splits).split(unique):
         start = unique.iloc[future[0]]
@@ -108,18 +113,35 @@ def _fit_fixed_pair(train, valid, seed):
     if not np.isfinite([f1, mae]).all():
         raise ValueError("Score non fini")
     scores = [
-        dict(task="classification", model="logistic", metric="f1", cv=None,
-             params={**logistic, "cyclic": True, "include_month": False, "threshold": 0.5},
-             validation=f1),
-        dict(task="regression", model="xgboost", metric="mae_minutes", cv=None,
-             params={**quantile, "cyclic": False}, validation=mae),
+        dict(
+            task="classification",
+            model="logistic",
+            metric="f1",
+            cv=None,
+            params={**logistic, "cyclic": True, "include_month": False, "threshold": 0.5},
+            validation=f1,
+        ),
+        dict(
+            task="regression",
+            model="xgboost",
+            metric="mae_minutes",
+            cv=None,
+            params={**quantile, "cyclic": False},
+            validation=mae,
+        ),
     ]
     return Selection(clf, reg, "logistic", "xgboost", scores)
 
 
 def tune_and_select(
-    split: TemporalSplit, *, n_splits=3, iterations=4, include_xgboost=True,
-    seed=SEED, simulated_lag_minutes=None, fixed_pair=False
+    split: TemporalSplit,
+    *,
+    n_splits=3,
+    iterations=4,
+    include_xgboost=True,
+    seed=SEED,
+    simulated_lag_minutes=None,
+    fixed_pair=False,
 ):
     """Les gagnants restent ajustés sur le train. Aucun accès au test final.
 
@@ -144,9 +166,7 @@ def tune_and_select(
         if not include_xgboost:
             raise ValueError("XGBoost requis pour le duo fixe")
         return _fit_fixed_pair(train, valid, seed)
-    folds = temporal_folds(
-        train, n_splits=n_splits, simulated_lag_minutes=simulated_lag_minutes
-    )
+    folds = temporal_folds(train, n_splits=n_splits, simulated_lag_minutes=simulated_lag_minutes)
     models = build_candidates(include_xgboost=include_xgboost, seed=seed)
     scores = []
     winners = {}
@@ -155,7 +175,8 @@ def tune_and_select(
         target = train.y_class if classification else train.y_minutes
         scoring = (
             make_scorer(f1_score, pos_label=1, zero_division=0)
-            if classification else "neg_mean_absolute_error"
+            if classification
+            else "neg_mean_absolute_error"
         )
         best = -np.inf
         for name, pipe in group.items():
@@ -165,16 +186,21 @@ def tune_and_select(
             predictions = fitted.predict(valid.X)
             value = float(
                 f1_score(valid.y_class, predictions, zero_division=0)
-                if classification else mean_absolute_error(valid.y_minutes, predictions)
+                if classification
+                else mean_absolute_error(valid.y_minutes, predictions)
             )
             if not np.isfinite(value) or (cv is not None and not np.isfinite(cv)):
                 raise ValueError("Score non fini")
-            scores.append({
-                "task": task, "model": name, "params": params,
-                "metric": "f1" if classification else "mae_minutes",
-                "cv": cv if classification or cv is None else -cv,
-                "validation": value,
-            })
+            scores.append(
+                {
+                    "task": task,
+                    "model": name,
+                    "params": params,
+                    "metric": "f1" if classification else "mae_minutes",
+                    "cv": cv if classification or cv is None else -cv,
+                    "validation": value,
+                }
+            )
             rank = value if classification else -value
             if rank > best:
                 best = rank

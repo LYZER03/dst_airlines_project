@@ -18,7 +18,10 @@ def offline():
         "DST_STREAMING_ARCHIVE_ID": ARCHIVE,
         "DST_GOLD_TEST_PORT": "5433",
     }
-    with patch.dict(os.environ, env, clear=True), patch.object(storage.psycopg2, "connect") as connect:
+    with (
+        patch.dict(os.environ, env, clear=True),
+        patch.object(storage.psycopg2, "connect") as connect,
+    ):
         conn = connect.return_value
         conn.closed = 0
         conn.autocommit = False

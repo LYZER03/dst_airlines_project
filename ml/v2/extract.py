@@ -75,10 +75,17 @@ def prepare_dataset(frame, *, horizon_minutes, allow_simulated_history=False):
         data[field] = pd.to_numeric(data[field], errors="raise").astype(float)
     data["delay_minutes"] = minutes
     data = data.sort_values(["decision_utc", "movement_id"]).reset_index(drop=True)
-    metadata = data[[
-        "movement_id", "target_date", "scheduled_utc", "decision_utc",
-        "actual_utc", "silver_processed_at", "feature_version",
-    ]].copy()
+    metadata = data[
+        [
+            "movement_id",
+            "target_date",
+            "scheduled_utc",
+            "decision_utc",
+            "actual_utc",
+            "silver_processed_at",
+            "feature_version",
+        ]
+    ].copy()
     # Permettra d'écarter les cibles encore inconnues à chaque coupure temporelle.
     metadata["label_available_utc"] = metadata["actual_utc"].where(
         metadata["actual_utc"] >= metadata["silver_processed_at"], metadata["silver_processed_at"]

@@ -41,8 +41,11 @@ def parse_args(argv=None):
     parser.add_argument("--folds", type=int, default=3)
     parser.add_argument("--iterations", type=int, default=4)
     parser.add_argument("--without-xgboost", action="store_true")
-    parser.add_argument("--fixed-pair", action="store_true",
-                        help="Logistique cyclique et XGBoost médian, sans recherche")
+    parser.add_argument(
+        "--fixed-pair",
+        action="store_true",
+        help="Logistique cyclique et XGBoost médian, sans recherche",
+    )
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--diagnose", action="store_true", help="Lire Gold sans entraînement")
     actions.add_argument("--train", action="store_true", help="Lire Gold et ajuster sur train")

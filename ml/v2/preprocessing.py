@@ -88,10 +88,14 @@ CLOCK = ("scheduled_hour_utc", "scheduled_isodow_utc")
 def _cyclic(frame):
     hour = frame[CLOCK[0]].to_numpy(dtype=float)
     day = frame[CLOCK[1]].to_numpy(dtype=float) - 1
-    return np.column_stack([
-        np.sin(2 * np.pi * hour / 24), np.cos(2 * np.pi * hour / 24),
-        np.sin(2 * np.pi * day / 7), np.cos(2 * np.pi * day / 7),
-    ])
+    return np.column_stack(
+        [
+            np.sin(2 * np.pi * hour / 24),
+            np.cos(2 * np.pi * hour / 24),
+            np.sin(2 * np.pi * day / 7),
+            np.cos(2 * np.pi * day / 7),
+        ]
+    )
 
 
 def _clock_names(transformer, input_features):
@@ -102,7 +106,10 @@ def build_preprocessor(*, cyclic=False, include_month=True):
     """Transformer neuf variables. Ajuster dans chaque pipeline sur son train uniquement."""
     numeric = Pipeline(
         [
-            ("impute", SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True)),
+            (
+                "impute",
+                SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True),
+            ),
             ("scale", StandardScaler()),
         ]
     )

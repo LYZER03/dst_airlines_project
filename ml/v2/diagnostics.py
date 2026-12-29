@@ -35,7 +35,9 @@ def diagnose(data, *, validation_start, test_start, n_splits, simulated_lag_minu
     report["test_already_occurred"] = int((decision.ge(second) & ~pending).sum())
     try:
         split = split_dataset(
-            data, validation_start=first, test_start=second,
+            data,
+            validation_start=first,
+            test_start=second,
             simulated_lag_minutes=simulated_lag_minutes,
         )
         if report["validation"]["classes"] != 2:

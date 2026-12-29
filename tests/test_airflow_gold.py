@@ -28,15 +28,18 @@ def test_default():
         call.assert_not_called()
 
 
-@pytest.mark.parametrize("key,value", [
-    ("DST_ENV", "production"),
-    ("DST_GOLD_MODE", "execute"),
-    ("DST_PRODUCTION_ENABLED", "1"),
-    ("DST_GOLD_HORIZON_MINUTES", ""),
-    ("DST_GOLD_HORIZON_MINUTES", "-1"),
-    ("DST_GOLD_HISTORY_CUTOFF", "2026-07-14T05:30"),
-    ("DST_SILVER_REFERENCE", "relative.json"),
-])
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("DST_ENV", "production"),
+        ("DST_GOLD_MODE", "execute"),
+        ("DST_PRODUCTION_ENABLED", "1"),
+        ("DST_GOLD_HORIZON_MINUTES", ""),
+        ("DST_GOLD_HORIZON_MINUTES", "-1"),
+        ("DST_GOLD_HISTORY_CUTOFF", "2026-07-14T05:30"),
+        ("DST_SILVER_REFERENCE", "relative.json"),
+    ],
+)
 def test_guards(config, key, value):
     os.environ[key] = value
     with patch("subprocess.run") as call, pytest.raises(ValueError):
@@ -45,7 +48,9 @@ def test_guards(config, key, value):
 
 
 def test_zero_horizon_and_utc(config):
-    os.environ.update(DST_GOLD_HORIZON_MINUTES="0", DST_GOLD_HISTORY_CUTOFF="2026-07-14T01:00+02:00")
+    os.environ.update(
+        DST_GOLD_HORIZON_MINUTES="0", DST_GOLD_HISTORY_CUTOFF="2026-07-14T01:00+02:00"
+    )
     assert gold_runner.settings() == (config, 0, datetime(2026, 7, 13, 23, tzinfo=UTC), False)
 
 
@@ -72,9 +77,13 @@ def test_worker_environment(config):
 
 
 def test_changed_reference(config):
-    with patch.object(gold_job, "MongoClient"), patch.object(
-        gold_job, "build_reference", return_value={"2026-07-14": {"arrival": 3, "departure": 3}}
-    ), patch.object(gold_job, "build_gold") as build:
+    with (
+        patch.object(gold_job, "MongoClient"),
+        patch.object(
+            gold_job, "build_reference", return_value={"2026-07-14": {"arrival": 3, "departure": 3}}
+        ),
+        patch.object(gold_job, "build_gold") as build,
+    ):
         with pytest.raises(ValueError, match="bilan P1"):
             gold_job.process()
         build.assert_not_called()
@@ -85,15 +94,21 @@ def test_pipeline(config, write):
     if write:
         os.environ.update(DST_GOLD_MODE="execute-test", DST_GOLD_TEST_PORT="5433")
     expected = {"2026-07-14": {"arrival": 3, "departure": 2}}
-    with patch.object(gold_job, "MongoClient") as mongo, patch.object(
-        gold_job, "build_reference", return_value=expected
-    ), patch.object(gold_job, "build_gold") as build:
+    with (
+        patch.object(gold_job, "MongoClient") as mongo,
+        patch.object(gold_job, "build_reference", return_value=expected),
+        patch.object(gold_job, "build_gold") as build,
+    ):
         gold_job.process()
         mongo.assert_called_once_with(
             "mongodb://127.0.0.1:27018/?directConnection=true",
-            serverSelectionTimeoutMS=5000, tz_aware=True,
+            serverSelectionTimeoutMS=5000,
+            tz_aware=True,
         )
         build.assert_called_once_with(
-            expected, horizon_minutes=60, history_cutoff_utc=None,
-            execute_test=write, simulated_lag_minutes=None,
+            expected,
+            horizon_minutes=60,
+            history_cutoff_utc=None,
+            execute_test=write,
+            simulated_lag_minutes=None,
         )

@@ -23,8 +23,12 @@ def db():
 
 
 def movement(day=DAY):
-    return {**dict.fromkeys(KEY, "test"), "target_date_str": day,
-            "bronze_id": "id", "opensky": {"bronze_id": "sky"}}
+    return {
+        **dict.fromkeys(KEY, "test"),
+        "target_date_str": day,
+        "bronze_id": "id",
+        "opensky": {"bronze_id": "sky"},
+    }
 
 
 def test_default_and_guards():
@@ -40,11 +44,18 @@ def test_default_and_guards():
 
 
 def test_worker(tmp_path):
-    env = dict(DST_ENV="test", DST_SILVER_MODE="execute-test", DST_PROJECT_ROOT=str(tmp_path),
-               DST_SILVER_REFERENCE=str(tmp_path / "report.json"))
+    env = dict(
+        DST_ENV="test",
+        DST_SILVER_MODE="execute-test",
+        DST_PROJECT_ROOT=str(tmp_path),
+        DST_SILVER_REFERENCE=str(tmp_path / "report.json"),
+    )
     with patch.dict(os.environ, env, clear=True), patch("subprocess.run") as call:
         run()
-        assert call.call_args.args[0][-2:] == ["infra.airflow.silver_job", env["DST_SILVER_REFERENCE"]]
+        assert call.call_args.args[0][-2:] == [
+            "infra.airflow.silver_job",
+            env["DST_SILVER_REFERENCE"],
+        ]
         assert call.call_args.kwargs["check"] is True
 
 
@@ -65,8 +76,10 @@ def test_protect_report(db, tmp_path):
 
 def test_preflight_all_days(db, tmp_path):
     db.bronze_schedules.distinct.return_value = [DAY, "2026-07-16"]
-    with patch.object(job, "prepare", side_effect=[[movement()], ValueError("incomplet")]), \
-            patch.object(job, "persist_test") as save:
+    with (
+        patch.object(job, "prepare", side_effect=[[movement()], ValueError("incomplet")]),
+        patch.object(job, "persist_test") as save,
+    ):
         with pytest.raises(ValueError, match="incomplet"):
             job.process(db, tmp_path / "ref.json")
         save.assert_not_called()
@@ -74,8 +87,10 @@ def test_preflight_all_days(db, tmp_path):
 
 def test_duplicate_observation(db, tmp_path):
     db.bronze_schedules.distinct.return_value = [DAY, "2026-07-16"]
-    with patch.object(job, "prepare", side_effect=lambda _, d: [movement(d)]), \
-            patch.object(job, "persist_test") as save:
+    with (
+        patch.object(job, "prepare", side_effect=lambda _, d: [movement(d)]),
+        patch.object(job, "persist_test") as save,
+    ):
         with pytest.raises(ValueError, match="OpenSky"):
             job.process(db, tmp_path / "ref.json")
         save.assert_not_called()
@@ -84,8 +99,11 @@ def test_duplicate_observation(db, tmp_path):
 def test_new_day(db, tmp_path):
     output = tmp_path / "ref.json"
     rows = [movement()]
-    with patch.object(job, "prepare", return_value=rows), \
-            patch.object(job, "persist_test") as save, patch.object(job, "export_reference") as export:
+    with (
+        patch.object(job, "prepare", return_value=rows),
+        patch.object(job, "persist_test") as save,
+        patch.object(job, "export_reference") as export,
+    ):
         job.process(db, output)
         save.assert_called_once_with(db, rows)
         export.assert_called_once_with(db, output)
@@ -94,8 +112,11 @@ def test_new_day(db, tmp_path):
 def test_same_day_then_divergence(db, tmp_path):
     stored = {**movement(), "_id": "mongo", "processed_at": datetime.now(UTC)}
     db[job.COLLECTION].find.return_value = [stored]
-    with patch.object(job, "prepare", return_value=[movement()]), \
-            patch.object(job, "persist_test") as save, patch.object(job, "export_reference") as export:
+    with (
+        patch.object(job, "prepare", return_value=[movement()]),
+        patch.object(job, "persist_test") as save,
+        patch.object(job, "export_reference") as export,
+    ):
         job.process(db, tmp_path / "ref.json")
         stored["extra"] = "unexpected"
         with pytest.raises(ValueError, match="divergent"):

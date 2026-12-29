@@ -88,19 +88,22 @@ def test_train(worker):
     assert "MLFLOW_TRACKING_URI" not in worker.call_args.kwargs["env"]
 
 
-@pytest.mark.parametrize("key,value", [
-    ("DST_ML_MODE", "execute"),
-    ("DST_ENV", "production"),
-    ("DST_PRODUCTION_ENABLED", "1"),
-    ("DST_ML_VALIDATION_START", "2026-07-14T00:00"),
-    ("DST_ML_TEST_START", "2026-07-13T22:00Z"),
-    ("DST_GOLD_HORIZON_MINUTES", "-1"),
-    ("DST_GOLD_TEST_PORT", "65536"),
-    ("DST_ML_FOLDS", "1"),
-    ("DST_ML_ITERATIONS", "0"),
-    ("DST_ML_XGBOOST", "yes"),
-    ("DST_ML_FIXED_PAIR", "yes"),
-])
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("DST_ML_MODE", "execute"),
+        ("DST_ENV", "production"),
+        ("DST_PRODUCTION_ENABLED", "1"),
+        ("DST_ML_VALIDATION_START", "2026-07-14T00:00"),
+        ("DST_ML_TEST_START", "2026-07-13T22:00Z"),
+        ("DST_GOLD_HORIZON_MINUTES", "-1"),
+        ("DST_GOLD_TEST_PORT", "65536"),
+        ("DST_ML_FOLDS", "1"),
+        ("DST_ML_ITERATIONS", "0"),
+        ("DST_ML_XGBOOST", "yes"),
+        ("DST_ML_FIXED_PAIR", "yes"),
+    ],
+)
 def test_invalid_config(worker, key, value):
     os.environ[key] = value
     with pytest.raises(ValueError):

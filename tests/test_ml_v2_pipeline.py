@@ -100,7 +100,8 @@ def test_fixed_validation_only(mocks):
 
 def test_final_with_explicit_simulation(mocks, tmp_path):
     report = driver.run(
-        ARGS + ["--train", "--final", "--output-dir", str(tmp_path), "--simulated-lag-minutes", "30"]
+        ARGS
+        + ["--train", "--final", "--output-dir", str(tmp_path), "--simulated-lag-minutes", "30"]
     )
     assert report["mode"] == "final"
     assert mocks["extract_dataset"].call_args.kwargs["allow_simulated_history"] is True

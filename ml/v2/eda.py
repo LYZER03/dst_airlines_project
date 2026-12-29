@@ -117,9 +117,7 @@ def plot_eda(report):
         axes[0, 0].scatter(
             pd.to_datetime(daily["target_date"]), daily["flights"], label=labels[side], color=color
         )
-        axes[0, 1].scatter(
-            hourly["scheduled_hour_utc"], 100 * hourly["delay_rate"], color=color
-        )
+        axes[0, 1].scatter(hourly["scheduled_hour_utc"], 100 * hourly["delay_rate"], color=color)
     axes[0, 0].set_title("Mouvements éligibles par jour observé")
     axes[0, 0].tick_params(axis="x", labelrotation=35)
     axes[0, 0].legend()

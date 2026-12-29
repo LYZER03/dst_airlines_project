@@ -143,7 +143,13 @@ def _track(root, archive, metadata, evaluation):
 
 
 def save_run(
-    selection: Selection, split: TemporalSplit, evaluation, importance, *, output_dir, tracking=False
+    selection: Selection,
+    split: TemporalSplit,
+    evaluation,
+    importance,
+    *,
+    output_dir,
+    tracking=False,
 ):
     """Sauvegarder les pipelines complets et les rapports dans un nouveau dossier.
 

@@ -34,7 +34,13 @@ def offline():
         db = store.return_value.__enter__.return_value
         db.save.return_value = True
         yield SimpleNamespace(
-            factory=factory, client=client, store=store, api=api, db=db, broker=broker, decode=decode
+            factory=factory,
+            client=client,
+            store=store,
+            api=api,
+            db=db,
+            broker=broker,
+            decode=decode,
         )
 
 

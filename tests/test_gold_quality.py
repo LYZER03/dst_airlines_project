@@ -116,7 +116,9 @@ def test_retrospective_history_is_explicit(batch):
             batch["movements"], horizon_minutes=60, simulated_lag_minutes=lag
         )
         assert validate_gold(**batch)["with_history"] == expected
-        assert all(f["feature_version"].endswith(f"-simlag{lag}") for f in batch["features"].values())
+        assert all(
+            f["feature_version"].endswith(f"-simlag{lag}") for f in batch["features"].values()
+        )
 
 
 @pytest.mark.parametrize(

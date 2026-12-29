@@ -20,8 +20,13 @@ def db(tmp_path):
     (tmp_path / "processed" / NAME).write_bytes(b"example")
     db.ingestion_logs.find.return_value = [{"status": "SUCCESS", "stored_records": 1}]
     db.opensky_imports.find.return_value = [
-        {"_id": digest, "file_sha256": digest, "unique_records": 1,
-         "observation_ids": ["one"], "filename": NAME}
+        {
+            "_id": digest,
+            "file_sha256": digest,
+            "unique_records": 1,
+            "observation_ids": ["one"],
+            "filename": NAME,
+        }
     ]
     db.bronze_opensky.find.return_value = [{"_id": "one", "file_sha256": digest}]
     return db
@@ -73,7 +78,8 @@ def test_missing_departure(db, tmp_path):
     db.ingestion_logs.find.side_effect = [db.ingestion_logs.find.return_value, []]
     assert audit(db, tmp_path, END.date()) == 1
     assert [c.args[0]["direction"] for c in db.ingestion_logs.find.call_args_list] == [
-        "arrival", "departure"
+        "arrival",
+        "departure",
     ]
 
 

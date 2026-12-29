@@ -17,27 +17,36 @@ def movement(number=756, direction="arrival", scheduled="07:10", actual="08:33")
         "actualTouchDownTime": f"{DAY}T08:26:00+01:00",
         "actualTakeOffTime": f"{DAY}T07:05:00+01:00",
     }
-    legs = [{
-        direction + "Information": {"airport": {"code": "CDG"}, "times": times},
-        ("departure" if direction == "arrival" else "arrival") + "Information": {
-            "airport": {"code": "FIH" if direction == "arrival" else "MAD"}
-        },
-    }]
+    legs = [
+        {
+            direction + "Information": {"airport": {"code": "CDG"}, "times": times},
+            ("departure" if direction == "arrival" else "arrival") + "Information": {
+                "airport": {"code": "FIH" if direction == "arrival" else "MAD"}
+            },
+        }
+    ]
     return {
-        "_id": number, "flight_id": str(number), "target_date_str": DAY,
-        "airport": "CDG", "direction": direction, "source": "airfrance_klm",
+        "_id": number,
+        "flight_id": str(number),
+        "target_date_str": DAY,
+        "airport": "CDG",
+        "direction": direction,
+        "source": "airfrance_klm",
         "raw_data": {"flightLegs": legs, "airline": {"code": "AF"}, "flightNumber": number},
     }
 
 
-@pytest.mark.parametrize("doc,delay,label", [
-    (movement(), 83, 1),
-    (movement(1000, "departure", "06:55", "06:54"), -1, 0),
-    (movement(actual="07:25"), 15, 0),
-    (movement(scheduled="00:59", actual="01:01"), 2, 0),
-])
+@pytest.mark.parametrize(
+    "doc,delay,label",
+    [
+        (movement(), 83, 1),
+        (movement(1000, "departure", "06:55", "06:54"), -1, 0),
+        (movement(actual="07:25"), 15, 0),
+        (movement(scheduled="00:59", actual="01:01"), 2, 0),
+    ],
+)
 def test_delay_without_enrichment(doc, delay, label):
-    row, = transform([doc], [], [])
+    (row,) = transform([doc], [], [])
     assert (row["delay_minutes"], row["is_delayed"]) == (delay, label)
     assert row["weather_status"] == "missing"
     assert row["opensky"]["match_status"] == "import_missing"
@@ -47,7 +56,7 @@ def test_exclusions():
     doc = movement()
     legs = doc["raw_data"]["flightLegs"]
     legs[0]["irregularity"] = {"cancelled": "Y"}
-    row, = transform([doc], [], [])
+    (row,) = transform([doc], [], [])
     assert row["exclusion_reason"] == "cancelled"
     assert row["delay_minutes"] is None and row["is_delayed"] is None
     legs.append(legs[0])
@@ -56,9 +65,11 @@ def test_exclusions():
 
 def test_scheduled_weather_and_reverse_uniqueness():
     weather = {
-        "_id": "w", "target_date_str": DAY,
+        "_id": "w",
+        "target_date_str": DAY,
         "raw_data": {
-            "utc_offset_seconds": 0, "hourly_units": {"temperature_2m": "°C"},
+            "utc_offset_seconds": 0,
+            "hourly_units": {"temperature_2m": "°C"},
             "hourly": {
                 "time": [f"{DAY}T{hour:02d}:00" for hour in range(24)],
                 "temperature_2m": list(range(24)),
@@ -66,7 +77,9 @@ def test_scheduled_weather_and_reverse_uniqueness():
         },
     }
     obs = {
-        "_id": "o", "direction": "arrival", "target_date_str": DAY,
+        "_id": "o",
+        "direction": "arrival",
+        "target_date_str": DAY,
         "raw_data": {
             "callsign": "AFR0756 ",
             "lastSeen": int(datetime.fromisoformat(f"{DAY}T07:41:00Z").timestamp()),
@@ -74,7 +87,7 @@ def test_scheduled_weather_and_reverse_uniqueness():
     }
     doc = movement()
     doc["raw_data"]["flightLegs"].insert(0, {})
-    row, = transform([doc], [weather], [obs])
+    (row,) = transform([doc], [weather], [obs])
     assert row["weather"]["temperature_2m"] == 6
     assert row["weather"]["visibility"] is None
     assert row["opensky"]["match_status"] == "unique_candidate"
@@ -90,10 +103,16 @@ def db():
     database = mongomock.MongoClient("127.0.0.1", 27018).dst_silver_test
     for doc in (movement(), movement(1000, "departure", "06:55", "06:54")):
         database.bronze_schedules.insert_one(doc)
-        database.ingestion_logs.insert_one({
-            "source": "airfrance_klm", "airport": "CDG", "direction": doc["direction"],
-            "target_date_str": DAY, "status": "SUCCESS", "stored_records": 1,
-        })
+        database.ingestion_logs.insert_one(
+            {
+                "source": "airfrance_klm",
+                "airport": "CDG",
+                "direction": doc["direction"],
+                "target_date_str": DAY,
+                "status": "SUCCESS",
+                "stored_records": 1,
+            }
+        )
     return database
 
 
@@ -106,15 +125,18 @@ def test_replay_in_memory(db):
         transform([movement(), movement()], [], [])
 
 
-@pytest.mark.parametrize("flag,reason", [
-    ({"aircraft": {"typeCode": "TRN"}}, "surface"),
-    ({"aircraft": {"ownerAirlineCode": "2C"}}, "review_2c"),
-    ({"irregularity": {"diverted": "Y"}}, "diverted"),
-])
+@pytest.mark.parametrize(
+    "flag,reason",
+    [
+        ({"aircraft": {"typeCode": "TRN"}}, "surface"),
+        ({"aircraft": {"ownerAirlineCode": "2C"}}, "review_2c"),
+        ({"irregularity": {"diverted": "Y"}}, "diverted"),
+    ],
+)
 def test_review(flag, reason):
     doc = movement()
     doc["raw_data"]["flightLegs"][0].update(flag)
-    row, = transform([doc], [], [])
+    (row,) = transform([doc], [], [])
     assert row["exclusion_reason"] == reason
     assert row["is_eligible"] is False
     assert row["delay_minutes"] is None
@@ -122,7 +144,8 @@ def test_review(flag, reason):
 
 def test_bad_weather():
     weather = {
-        "_id": "w", "target_date_str": DAY,
+        "_id": "w",
+        "target_date_str": DAY,
         "raw_data": {
             "utc_offset_seconds": 0,
             "hourly": {"time": [f"{DAY}T00:00"] * 24},
@@ -135,16 +158,18 @@ def test_bad_weather():
 def test_departure_and_missing_reference():
     doc = movement(1000, "departure", "06:55", "06:54")
     obs = {
-        "_id": "d", "direction": "departure", "target_date_str": DAY,
+        "_id": "d",
+        "direction": "departure",
+        "target_date_str": DAY,
         "raw_data": {
             "callsign": "AFR1000",
             "firstSeen": int(datetime.fromisoformat(f"{DAY}T06:04:00Z").timestamp()),
         },
     }
-    row, = transform([doc], [], [obs])
+    (row,) = transform([doc], [], [obs])
     assert row["opensky"]["time_delta_seconds"] == -60
     del doc["raw_data"]["flightLegs"][0]["departureInformation"]["times"]["actualTakeOffTime"]
-    row, = transform([doc], [], [obs])
+    (row,) = transform([doc], [], [obs])
     assert row["opensky"]["match_status"] == "no_runway_time"
     assert row["delay_minutes"] == -1
 
@@ -175,9 +200,13 @@ def test_compare_with_bronze_before_writing(db):
 def sky_batch(db, day, time, call):
     key = dict(source="opensky", airport="LFPG", target_date_str=day, direction="arrival")
     stamp = int(datetime.fromisoformat(f"{day}T{time}:00Z").timestamp())
-    db.bronze_opensky.insert_one({
-        **key, "_id": day, "raw_data": {"callsign": call, "lastSeen": stamp},
-    })
+    db.bronze_opensky.insert_one(
+        {
+            **key,
+            "_id": day,
+            "raw_data": {"callsign": call, "lastSeen": stamp},
+        }
+    )
     db.opensky_imports.insert_one({**key, "unique_records": 1, "observation_ids": [day]})
     db.ingestion_logs.insert_one({**key, "status": "SUCCESS", "stored_records": 1})
 
@@ -194,10 +223,13 @@ def test_import_evidence(db):
     assert arrival_sky(db)["match_status"] == "import_incomplete"
 
 
-@pytest.mark.parametrize("neighbor,ref,seen,delta", [
-    ("2026-12-20", "00:05", "23:55", -600),
-    ("2026-12-22", "23:55", "00:05", 600),
-])
+@pytest.mark.parametrize(
+    "neighbor,ref,seen,delta",
+    [
+        ("2026-12-20", "00:05", "23:55", -600),
+        ("2026-12-22", "23:55", "00:05", 600),
+    ],
+)
 def test_midnight_and_reverse_uniqueness(db, neighbor, ref, seen, delta):
     field = "raw_data.flightLegs.0.arrivalInformation.times.actualTouchDownTime"
     db.bronze_schedules.update_one({"_id": 756}, {"$set": {field: f"{DAY}T{ref}:00Z"}})
