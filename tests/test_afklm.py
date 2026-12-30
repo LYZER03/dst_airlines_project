@@ -123,9 +123,40 @@ class BronzeTests(TestCase):
         quota = Mock()
         quota.get_usage.return_value = {"remaining": backfill.estimate_calls(["departure"])}
         jobs = [(DAY, ["departure"]), ("2026-06-27", ["arrival", "departure"])]
-        self.assertEqual(backfill.execute_jobs(jobs, quota), 75)
+        with patch.object(backfill.time, "sleep") as sleep:
+            self.assertEqual(backfill.execute_jobs(jobs, quota), 75)
+        self.assertEqual(sum(c.args[0] for c in sleep.call_args_list), 300)
         ingest.assert_called_once()
         self.assertEqual(ingest.call_args.kwargs["directions"], ["departure"])
+
+    def test_wait_then_resume_without_replaying_first_day(self):
+        self.enterContext(patch.object(backfill, "IngestionTracker"))
+        self.enterContext(patch.object(backfill, "AirFranceKLM"))
+        self.enterContext(patch.object(backfill, "create_unique_index"))
+        ingest = self.enterContext(patch.object(backfill, "ingest_day"))
+        quota = Mock()
+        quota.get_usage.side_effect = [{"remaining": n} for n in (8, 7, 8, 0)]
+        jobs = [(day, ["arrival", "departure"]) for day in ("2026-08-07", "2026-08-08")]
+        with patch.object(backfill.time, "sleep") as sleep:
+            self.assertEqual(backfill.execute_jobs(jobs, quota), 0)
+        sleep.assert_called_once_with(5)
+        self.assertEqual([c.kwargs["day"] for c in ingest.call_args_list], [j[0] for j in jobs])
+
+    def test_wait_limit_shared_between_days(self):
+        self.enterContext(patch.object(backfill, "IngestionTracker"))
+        self.enterContext(patch.object(backfill, "AirFranceKLM"))
+        self.enterContext(patch.object(backfill, "create_unique_index"))
+        ingest = self.enterContext(patch.object(backfill, "ingest_day"))
+        quota = Mock()
+        quota.get_usage.side_effect = [{"remaining": n} for n in (7, 8, 0, 0)]
+        jobs = [(day, ["arrival", "departure"]) for day in ("2026-08-07", "2026-08-08")]
+        with (
+            patch.object(backfill, "MAX_QUOTA_WAIT_SECONDS", 7),
+            patch.object(backfill.time, "sleep") as sleep,
+        ):
+            self.assertEqual(backfill.execute_jobs(jobs, quota), 75)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [5, 2])
+        ingest.assert_called_once()
 
     def test_restore_budget_after_failure(self):
         self.enterContext(patch.object(backfill, "get_mongo_db"))
