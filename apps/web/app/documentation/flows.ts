@@ -78,7 +78,7 @@ export const flows: Record<string, [string, Stage[]]> = {
       [
         sources,
         "Collecter trois sources",
-        "Suis les flèches de haut en bas. Chaque fournisseur envoie ses données vers une collection distincte dans MongoDB.",
+        "Les trois flux alimentent chacun une collection de MongoDB. Sélectionne une source pour suivre sa contribution.",
       ],
       storage,
       silver,
