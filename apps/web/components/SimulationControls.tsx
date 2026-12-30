@@ -48,6 +48,9 @@ export function SimulationControls({
       <Link href="/historique" className={styles.entry}>
         Accéder à l’historique CDG
       </Link>
+      <Link href="/documentation" className={styles.entry}>
+        Documentation
+      </Link>
     </section>
   );
 }

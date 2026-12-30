@@ -1,0 +1,35 @@
+---
+title: Silver
+description: Expliquer le calcul du retard et les motifs pour lesquels un mouvement reste sans cible.
+---
+
+## Choisir le segment CDG
+
+Dans `pipelines/batch/silver/flights.py`, la fonction `normalize` cherche CDG côté arrivée pour `arrival` et côté départ pour `departure`. Aucun segment donne `missing_segment`. Plusieurs segments candidats donnent `ambiguous_segment`.
+
+Pour un mouvement éligible, le retard est la différence en minutes entre `actual_utc` et `scheduled_utc`. L’heure de piste `runway_utc` reste distincte. Un horaire sans fuseau est traité comme manquant.
+
+## Lire la cible
+
+- **14 h 00 → 14 h 18** donne `delay_minutes = 18` et `is_delayed = 1`.
+- **14 h 00 → 14 h 15** donne `is_delayed = 0`. Le seuil est strictement supérieur à 15 minutes.
+- **Heure réelle absente** donne une cible nulle. Vérifie `is_eligible` et `exclusion_reason`. Une annulation ou un déroutement peut également expliquer l’exclusion.
+
+Silver rattache ensuite la météo et les observations OpenSky avant de vérifier les identités. Pour examiner les exclusions dans la même session mongosh que le contrôle Bronze, réutilise `base` et `filtre`.
+
+```js
+base.silver_movements.aggregate([
+  { $match: filtre },
+  { $group: { _id: "$exclusion_reason", total: { $sum: 1 } } }
+])
+```
+
+## Produire le bilan P1
+
+Sur la copie stable `dst_silver_test` accessible sur le port local 27018, lance cet exemple PowerShell depuis la racine. Choisis un nouveau nom si le fichier existe déjà.
+
+```powershell
+python -m pipelines.batch.silver.export_reference --output "$HOME/bilan-p1.json"
+```
+
+L’export vérifie les journées 2026, les volumes, les identités et la cohérence du traitement par lot. Conserve le JSON hors du dépôt pour le contrôle Gold.

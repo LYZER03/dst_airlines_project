@@ -1,0 +1,38 @@
+---
+title: Prise en main
+description: Suivre un mouvement à Paris-CDG depuis les horaires bruts jusqu’à l’évaluation du modèle.
+---
+
+## Quel problème veux-tu résoudre ?
+
+- **Un vol manque dans les données.** Vérifie la collecte dans [Bronze](/documentation/bronze), puis le motif d’exclusion dans [Silver](/documentation/silver).
+- **Deux taux de retard diffèrent.** Compare les directions, les dates et le nombre de mouvements éligibles dans [Gold](/documentation/gold).
+- **Tu reprends une expérience.** Ouvre le [guide ML](/documentation/ml) pour retrouver le découpage temporel, les scores et les fichiers MLflow.
+
+## Ouvrir la documentation en local
+
+Depuis la racine du dépôt, avec Node.js 22.18 ou supérieur, lance les commandes suivantes dans un terminal dédié.
+
+```sh
+cd apps/web
+npm ci
+npm run dev
+```
+
+Ouvre [localhost:3000/documentation](http://localhost:3000/documentation). La lecture fonctionne sans base de données. Les 18 vols de la carte sont simulés et ne permettent pas de vérifier les résultats du modèle.
+
+## Préparer les contrôles Python
+
+Dans un second terminal à la racine du dépôt, utilise un environnement Python 3.11 ou 3.12 dédié. Sous PowerShell, active-le avec `.\.venv\Scripts\Activate.ps1`. Sous Linux, utilise `source .venv/bin/activate` après la première ligne.
+
+```sh
+python -m venv .venv
+```
+
+Une fois l’environnement activé, installe les dépendances du projet et du ML.
+
+```sh
+python -m pip install -r requirements.txt -r requirements/ml.txt
+```
+
+Les exemples concernent **CDG 2026**. Les anciens modules `pipelines.batch.transform_silver` et `pipelines.batch.build_gold` remplacent des données historiques. Garde-les hors du parcours 2026.

@@ -1,0 +1,48 @@
+---
+title: Machine Learning
+description: Reprendre une expérience CDG 2026, comparer les modèles et retrouver les résultats dans MLflow.
+---
+
+## Deux questions pour le même vol
+
+La **classification** estime le risque d’un retard strictement supérieur à 15 minutes. La **régression** estime l’écart en minutes. Si notre arrivée accuse 18 minutes de retard et que le modèle prévoit 12 minutes, son erreur absolue est de 6 minutes. Pour juger la classification, consulte aussi la classe prédite.
+
+Le module `ml/v2/extract.py` relie les mouvements éligibles aux variables Gold. Direction, aéroports, calendrier UTC et historiques de liaison alimentent le modèle. La présence de météo et d’observations OpenSky en Silver ne signifie pas que le modèle les utilise.
+
+## 1. Vérifier le plan hors ligne
+
+Depuis la racine, dans l’environnement Python du projet, lance cette commande. Les dates sont illustratives. Pour reproduire une expérience, reprends les dates, le fuseau, l’horizon et le mode d’historique de ses métadonnées.
+
+```sh
+python -m ml.v2.train_model --horizon-minutes 60 --validation-start 2026-07-05T00:00:00Z --test-start 2026-07-10T00:00:00Z
+```
+
+Le résultat doit afficher `mode` égal à `plan`. Cette étape vérifie la configuration sans lire la base. Le découpage repose sur `decision_utc`. L’apprentissage précède la validation, puis le test mesure la performance finale.
+
+## 2. Contrôler et entraîner
+
+Sur une base `dst_gold_test` déjà chargée et un port local `DST_GOLD_TEST_PORT` configuré, complète la commande précédente selon le besoin.
+
+- **Diagnostic** · Ajoute `--diagnose`. Si `checks.ready` est faux, examine les contrôles de période, de couverture et d’historique avant de continuer.
+- **Validation** · Remplace `--diagnose` par `--train`. Compare les références simples aux modèles candidats. Le code propose notamment la régression logistique, Ridge, les forêts aléatoires et XGBoost. Le plan standard prévoit trois plis temporels.
+- **Test final** · Une fois les choix figés, conserve `--train` et ajoute `--final --output-dir "$HOME/dst-ml-v1" --mlflow`. Cette étape écrit une archive et enregistre une exécution locale. Réserve le test à l’évaluation finale.
+
+## 3. Retrouver une exécution
+
+Dans le dossier de sortie, ouvre `tracking.db` avec MLflow. Si tu reprends un travail existant, utilise son dossier réel. Depuis ce dossier, lance la commande suivante sur la machine qui contient la base.
+
+```sh
+python -m mlflow ui --backend-store-uri sqlite:///tracking.db --host 127.0.0.1 --port 5000
+```
+
+Ouvre [MLflow en local](http://127.0.0.1:5000) sur cette machine ou via le tunnel de l’équipe. Sélectionne `dst_airlines_cdg_2026` et relève l’identifiant du run. Si la liste est vide, vérifie le chemin de `tracking.db` et l’activation de `--mlflow`.
+
+Dans l’archive horodatée, `metadata.json` décrit l’exécution, `validation_scores.json` compare les candidats et `evaluation.json` contient les résultats finaux. Consulte `importance.json` pour voir comment la permutation d’une variable affecte le score de validation.
+
+## 4. Lire les résultats
+
+- **Précision** · Parmi les alertes, quelle part correspond à un véritable retard ?
+- **Rappel** · Parmi les retards, quelle part a été détectée ? Le F1 combine précision et rappel.
+- **MAE** · Erreur absolue moyenne en minutes. La RMSE donne davantage de poids aux grandes erreurs.
+
+Compare les scores sur les mêmes mouvements et avec le même horizon. Les résultats de `ml.train_model --demo` portent sur des cibles simulées en 2025 et ne mesurent pas la performance du pipeline 2026.

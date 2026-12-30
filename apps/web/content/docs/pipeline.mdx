@@ -1,0 +1,23 @@
+---
+title: Architecture
+description: Un mouvement correspond à une arrivée ou à un départ à CDG. Son identité reste traçable entre les couches.
+---
+
+## Du vol à la prédiction
+
+1. **Bronze · MongoDB** conserve les horaires AF-KLM, la météo Open-Meteo et les observations OpenSky.
+2. **Silver · MongoDB** sélectionne le segment CDG, normalise les heures, qualifie le retard et rattache les observations.
+3. **Gold · PostgreSQL** sépare les mouvements observés, les indicateurs métier et les variables disponibles à l’heure de décision.
+4. **ML · Python et MLflow** estime le risque de dépasser 15 minutes et la durée du retard. Les deux tâches ont leurs propres métriques.
+
+## Exemple suivi dans ce guide
+
+Prenons une arrivée fictive prévue à **14 h 00 UTC** et réalisée à **14 h 18 UTC**. Avec un horizon de 60 minutes, le modèle doit se prononcer à **13 h 00 UTC**.
+
+- À 13 h, seuls les antécédents déjà disponibles peuvent alimenter la prédiction.
+- Après l’arrivée, Silver établit un retard de 18 minutes. Gold classe ce mouvement parmi les retards de plus de 15 minutes.
+- Lors de l’évaluation, le ML compare les prédictions faites pour 13 h au résultat observé.
+
+## Retrouver la même ligne
+
+Conserve `source`, `airport`, `direction`, `target_date_str` et `flight_id`. Un numéro commercial peut revenir chaque jour. Dans Silver, `bronze_id` permet de retrouver le document initial. Dans Gold, `target_date` est une date SQL et `movement_id` relie les tables de mouvements et de variables.

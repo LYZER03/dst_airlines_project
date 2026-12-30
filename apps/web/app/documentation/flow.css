@@ -1,0 +1,243 @@
+.dstFlow {
+  --signal: #ffbd61;
+  border-block: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(256px, 1fr);
+  margin: 0 0 32px;
+  line-height: 1.45;
+  container-type: normal;
+}
+.dfHead,
+.dfControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.dfHead {
+  grid-column: 1/-1;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.dfHead b {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.dg .dfHead select {
+  margin-left: auto;
+  background: var(--paper);
+  font:
+    14px ui-monospace,
+    monospace;
+  color: var(--soft);
+  height: 36px;
+  padding: 0 4px;
+}
+.dg .dfHead button,
+.dg .dfControls button {
+  border: 1px solid #40444c;
+  min-height: 36px;
+  min-width: 40px;
+  padding: 0 12px;
+  border-radius: 4px;
+}
+.dg .dfHead button {
+  min-width: 104px;
+}
+.dg .dfHead button:hover,
+.dg .dfControls button:hover:not(:disabled) {
+  background: #242730;
+}
+.dg .dfControls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.dfGraph {
+  align-self: center;
+  padding: 20px 16px 20px 0;
+}
+.dfGraph svg {
+  display: block;
+  width: 100%;
+  height: 24px;
+  stroke: #626771;
+  fill: none;
+  stroke-width: 1.25;
+}
+.dfGraph path {
+  vector-effect: non-scaling-stroke;
+}
+.dg .dfRow {
+  display: flex;
+  width: 100%;
+  gap: 0;
+  align-items: stretch;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
+}
+.dfRow span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 2px;
+  color: #e2e4e9;
+}
+.dfRow span + span {
+  border-left: 1px solid var(--rule);
+}
+.dfRow b {
+  font-size: 15px;
+  font-weight: 500;
+}
+.dfRow em {
+  font:
+    12px/1.3 ui-monospace,
+    monospace;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.dg .dfRow:hover {
+  background: #1b1e25;
+}
+.dg .dfRow[aria-pressed="true"] {
+  background: #292217;
+  box-shadow: inset 3px 0 var(--signal);
+}
+.dfRow[aria-pressed="true"] b,
+.dfRow[aria-pressed="true"] em {
+  color: var(--signal);
+}
+.dfGraph [data-state="current"] svg {
+  stroke: var(--signal);
+}
+.dfPulse {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dfGraph [data-state="current"] .dfPulse {
+    display: block;
+    stroke: #fff2ce;
+    stroke-width: 2.5;
+    stroke-dasharray: 20 110;
+    animation: travel 0.9s cubic-bezier(0.2, 0.7, 0.35, 1) both;
+  }
+  @keyframes travel {
+    from {
+      stroke-dashoffset: 21;
+    }
+    to {
+      stroke-dashoffset: -100;
+    }
+  }
+}
+.dfPanel {
+  padding: 24px 0 24px 24px;
+  border-left: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.dfControls {
+  font:
+    13px ui-monospace,
+    monospace;
+  justify-content: space-between;
+  color: var(--soft);
+}
+.dfNote {
+  font-size: 15px;
+  line-height: 1.55;
+  color: #c5c8cf;
+}
+.dfNote b {
+  display: block;
+  color: #f0f2f5;
+  font-weight: 500;
+  font-size: 21px;
+  line-height: 1.22;
+  margin-bottom: 12px;
+}
+.dfExample {
+  margin-top: auto;
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+  font-size: 14px;
+  color: var(--soft);
+}
+.dfExample:before {
+  content: "Vol d’exemple";
+  display: block;
+  color: #edeff3;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+@media (max-width: 1050px) {
+  .dstFlow {
+    display: flex;
+    flex-direction: column;
+  }
+  .dfGraph {
+    width: 100%;
+    padding: 16px 0;
+    order: 2;
+  }
+  .dfPanel {
+    padding: 12px 0;
+    border-left: none;
+    gap: 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .dfExample {
+    order: 3;
+    padding: 12px 0;
+  }
+  .dfPanel {
+    display: contents;
+  }
+  .dfControls {
+    order: 0;
+    padding: 8px 0;
+  }
+  .dfNote {
+    order: 1;
+    font-size: 14px;
+    padding-bottom: 12px;
+  }
+  .dfNote b {
+    font-size: 17px;
+    margin-bottom: 4px;
+  }
+  .dfGraph {
+    border-top: 1px solid var(--rule);
+  }
+  .dfGraph svg {
+    height: 20px;
+  }
+  .dfHead {
+    gap: 4px;
+  }
+  .dfHead b {
+    font-size: 14px;
+  }
+  .dg .dfHead button,
+  .dg .dfControls button {
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+  .dg .dfHead select {
+    height: 44px;
+  }
+  .dfRow b {
+    font-size: 13px;
+  }
+  .dfRow em {
+    font-size: 11px;
+  }
+}

@@ -1,0 +1,34 @@
+---
+title: Gold
+description: Vérifier les indicateurs et reconstruire ce que le modèle pouvait connaître à l’heure de décision.
+---
+
+## Vérifier le bilan avant chargement
+
+Depuis la racine, en PowerShell, réutilise le fichier de référence Silver. Cet exemple lit la copie MongoDB et affiche un bilan sans écrire dans PostgreSQL.
+
+```powershell
+python -m pipelines.batch.gold.build_gold --bilan-p1 "$HOME/bilan-p1.json" --horizon-minutes 60
+```
+
+Pour une arrivée à 14 h, la décision se prend à 13 h. En mode strict, les heures prévue, réelle et de traitement Silver d’un vol antérieur doivent toutes précéder 13 h pour que son résultat entre dans l’historique de la liaison.
+
+Un vol traité à 13 h 05 reste exclu, même s’il est arrivé à 12 h 40. Après une reprise historique, `with_history` peut donc valoir zéro. L’option `--simulated-lag-minutes` modélise un délai hypothétique. Signale cette hypothèse dans toute comparaison.
+
+## Choisir la table PostgreSQL
+
+Dans le schéma `dst_gold`, consulte `gold_movements` pour une ligne individuelle, `gold_route_stats` pour une liaison et `gold_hourly_traffic` pour le trafic. Sur une base de test déjà chargée, contrôle les taux journaliers avec cette lecture SQL.
+
+```sql
+SELECT target_date, direction, eligible_movements,
+       delayed_movements, delay_rate
+FROM dst_gold.gold_daily_kpis
+ORDER BY target_date DESC, direction
+LIMIT 14;
+```
+
+Si 20 mouvements sur 80 éligibles dépassent 15 minutes, le taux vaut 25 %. Sans mouvement éligible, le taux est nul au sens SQL, soit `NULL`.
+
+## Préparer le ML
+
+La table `gold_ml_features_v2` contient notamment `decision_utc`, `prior_route_flights`, `prior_route_avg_delay_minutes` et `prior_route_delay_rate`. Les moyennes absentes indiquent un historique insuffisant. Vérifie `feature_version` et l’horizon avant la comparaison. Un chargement simulé peut remplacer les variables strictes sur les mêmes clés.

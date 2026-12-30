@@ -1,0 +1,35 @@
+---
+title: Bronze
+description: Contrôler la collecte d’une journée avant de chercher une erreur de transformation.
+---
+
+## Identifier la source
+
+- **AF-KLM** fournit les horaires dans `bronze_schedules`. Ils servent de référence pour calculer les retards.
+- **Open-Meteo** fournit les mesures horaires de CDG dans `bronze_weather`. Vérifie la couverture de l’heure visée, le profil de collecte et les unités.
+- **OpenSky** apporte des observations de trajectoire. Une correspondance incertaine ne justifie pas de remplacer l’heure réelle AF-KLM.
+
+## Vérifier une journée dans mongosh
+
+Sur une copie de test déjà accessible, adapte la date à la période chargée. Les deux requêtes lisent les données sans modifier les collections.
+
+```js
+const base = db.getSiblingDB("dst_silver_test")
+const filtre = {
+  source: "airfrance_klm", airport: "CDG",
+  target_date_str: "2026-07-01"
+}
+base.bronze_schedules.aggregate([
+  { $match: filtre },
+  { $group: { _id: "$direction", total: { $sum: 1 } } }
+])
+base.ingestion_logs.find(filtre, {
+  _id: 0, direction: 1, status: 1, stored_records: 1
+})
+```
+
+## Interpréter le contrôle
+
+Attends deux directions, `arrival` et `departure`. Pour chacune, Silver exige un seul journal AF-KLM avec le statut `SUCCESS` et un `stored_records` égal au total compté. Si la copie contient 310 arrivées mais que le journal en annonce 312, vérifie la date et la copie avant toute relance.
+
+Un journal AF-KLM valide ne garantit pas la couverture météo ou OpenSky. Contrôle ces deux sources séparément.
