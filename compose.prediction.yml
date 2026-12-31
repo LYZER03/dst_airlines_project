@@ -1,0 +1,50 @@
+# P8 test only. Combine with compose.web.yml and compose.backend.yml.
+services:
+  prediction:
+    build:
+      context: .
+      dockerfile: services/prediction/Dockerfile
+    user: "${DST_UID:?Set DST_UID}:${DST_GID:?Set DST_GID}"
+    networks: [frontend]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    cpus: 1.0
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+    environment:
+      DST_ENV: test
+      DST_PRODUCTION_ENABLED: "0"
+      DST_STREAMING_ALLOW_SIMULATED: "1"
+      DST_ML_V2_ARCHIVE: /models
+    volumes:
+      - type: bind
+        source: ${DST_ML_V2_ARCHIVE:?Set DST_ML_V2_ARCHIVE}
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets: [jwt_secret]
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        JWT_SECRET=$$(cat /run/secrets/jwt_secret)
+        test "$${#JWT_SECRET}" -ge 32
+        export JWT_SECRET
+        cd /models
+        sha256sum -c - <<'HASHES'
+        55e5d4fe686cb08d8f24c8a716f8ef7623b458a65836ad4b148fb6280827f5a3  classifier.joblib
+        38d862fa9720783a4538fb4b2896633af5848b4aa6528ae61693a852ab405434  regressor.joblib
+        HASHES
+        cd /app
+        exec "$$@"
+      - prediction
+    command: ["uvicorn", "services.prediction.v2.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s

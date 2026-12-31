@@ -1,0 +1,15 @@
+# Linux amd64, Python 3.12. P8 simulated replay.
+fastapi==0.170.1
+pydantic==2.14.4
+PyJWT==2.15.1
+slowapi==0.1.10
+uvicorn==0.58.0
+python-dotenv
+psycopg2-binary
+joblib==1.6.0
+numpy==2.6.0
+pandas==3.1.2
+scikit-learn==1.10.0
+scipy==1.18.1
+threadpoolctl==3.8.0
+xgboost-cpu==3.5.0
