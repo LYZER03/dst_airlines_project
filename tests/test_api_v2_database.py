@@ -14,6 +14,7 @@ session = contextmanager(database.get_gold_connection)
 
 @pytest.fixture
 def connect(monkeypatch):
+    monkeypatch.delenv("DST_GOLD_TRANSPORT", raising=False)
     monkeypatch.setenv("DST_GOLD_TEST_PORT", "55432")
     stub = MagicMock()
     cursor = stub.return_value.cursor.return_value.__enter__.return_value
@@ -85,3 +86,47 @@ def test_http_exception_preserved(connect):
         raise HTTPException(status_code=404, detail="Mouvement absent")
     assert exc.value.status_code == 404
     connect.return_value.close.assert_called_once()
+
+
+@pytest.fixture
+def docker_test(connect, monkeypatch):
+    monkeypatch.setenv("DST_GOLD_TRANSPORT", "docker-test")
+    for name in ("PGHOSTADDR", "PGSERVICE", "PGPASSWORD", "DST_GOLD_TEST_PORT"):
+        monkeypatch.delenv(name, raising=False)
+    return connect
+
+
+def test_docker_reader(docker_test):
+    cursor = docker_test.return_value.cursor.return_value.__enter__.return_value
+    cursor.fetchone.side_effect = [
+        ("dst_gold_test", "on", True),
+        ("dst_api_reader", "dst_api_reader"),
+    ]
+    with session():
+        args = docker_test.call_args.kwargs
+        assert args["host"] == "gold-test" and args["port"] == 5432
+        assert args["user"] == "dst_api_reader" and args["dbname"] == "dst_gold_test"
+        assert args["passfile"] == "/run/secrets/gold_reader"
+        assert "hostaddr" not in args and "password" not in args
+    docker_test.return_value.rollback.assert_called_once()
+
+
+@pytest.mark.parametrize("name", ["PGHOSTADDR", "PGSERVICE", "PGPASSWORD", "DST_GOLD_TRANSPORT"])
+def test_docker_rejects_override(docker_test, monkeypatch, name):
+    monkeypatch.setenv(name, "unexpected")
+    with pytest.raises(HTTPException) as exc, session():
+        pytest.fail("Unexpected connection")
+    assert exc.value.status_code == 503
+    docker_test.assert_not_called()
+
+
+def test_docker_rejects_admin(docker_test):
+    cursor = docker_test.return_value.cursor.return_value.__enter__.return_value
+    cursor.fetchone.side_effect = [
+        ("dst_gold_test", "on", True),
+        ("dst_gold", "dst_gold"),
+    ]
+    with pytest.raises(HTTPException) as exc, session():
+        pytest.fail("Unexpected role")
+    assert exc.value.status_code == 503
+    docker_test.return_value.close.assert_called_once()

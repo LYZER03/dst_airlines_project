@@ -1,0 +1,48 @@
+# Overlay for the isolated P8 test deployment. Use with compose.web.yml.
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: services/backend/Dockerfile
+    user: "${DST_UID:?Set DST_UID}:${DST_GID:?Set DST_GID}"
+    networks: [frontend, gold_test]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
+    environment:
+      DST_GOLD_TRANSPORT: docker-test
+      PYTHONDONTWRITEBYTECODE: "1"
+    secrets:
+      - gold_reader
+      - jwt_secret
+      - agent_password
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        JWT_SECRET=$$(cat /run/secrets/jwt_secret)
+        DST_AGENT_PASSWORD=$$(cat /run/secrets/agent_password)
+        test "$${#JWT_SECRET}" -ge 32
+        test "$${#DST_AGENT_PASSWORD}" -ge 12
+        export JWT_SECRET DST_AGENT_PASSWORD
+        exec uvicorn services.backend.main:app --host 0.0.0.0 --port 8001 --no-access-log
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 10s
+
+networks:
+  gold_test:
+    external: true
+    name: dst_p8_data
+
+secrets:
+  gold_reader:
+    file: ${DST_SECRET_DIR:?Set DST_SECRET_DIR}/gold_reader.pgpass
+  jwt_secret:
+    file: ${DST_SECRET_DIR:?Set DST_SECRET_DIR}/jwt_secret
+  agent_password:
+    file: ${DST_SECRET_DIR:?Set DST_SECRET_DIR}/agent_password

@@ -34,13 +34,24 @@ def get_gold_connection() -> Iterator[connection]:
     historique. Les routes utilisent des requêtes paramétrées, des noms de
     tables qualifiés et ne terminent jamais elles-mêmes la transaction.
     """
-    port = _test_port()
+    mode = os.getenv("DST_GOLD_TRANSPORT", "loopback")
+    if mode == "docker-test":
+        if any(os.getenv(k) for k in ("PGHOSTADDR", "PGSERVICE", "PGPASSWORD")):
+            raise _unavailable()
+        endpoint = dict(
+            host="gold-test",
+            port=5432,
+            user="dst_api_reader",
+            passfile="/run/secrets/gold_reader",
+        )
+    elif mode == "loopback":
+        endpoint = dict(host=LOOPBACK, hostaddr=LOOPBACK, port=_test_port())
+    else:
+        raise _unavailable()
     try:
         with closing(
             psycopg2.connect(
-                host=LOOPBACK,
-                hostaddr=LOOPBACK,
-                port=port,
+                **endpoint,
                 dbname=GOLD_DATABASE,
                 connect_timeout=5,
                 application_name="dst_airlines_api_v2",
@@ -55,6 +66,10 @@ def get_gold_connection() -> Iterator[connection]:
                 )
                 if cursor.fetchone() != (GOLD_DATABASE, "on", True):
                     raise _unavailable()
+                if mode == "docker-test":
+                    cursor.execute("SELECT session_user, current_user")
+                    if cursor.fetchone() != ("dst_api_reader", "dst_api_reader"):
+                        raise _unavailable()
             try:
                 yield conn
             finally:

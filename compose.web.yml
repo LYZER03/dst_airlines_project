@@ -1,0 +1,17 @@
+services:
+  web:
+    build:
+      context: ./apps/web
+    ports:
+      - "127.0.0.1:${DST_WEB_PORT:-13000}:80"
+    networks: [frontend]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+networks:
+  frontend: {}
