@@ -1,5 +1,23 @@
 # Expériences ML du livrable 5
 
+## Modèles V2 sur les données Gold 2026
+
+Le module [ml.v2.train_model](v2/train_model.py) lit la table
+`dst_gold.gold_ml_features_v2` dans la base de test `dst_gold_test`.
+Le mode `--diagnose` contrôle les périodes avant tout entraînement.
+Consulter les [paramètres du traitement ML](../infra/airflow/ML.md) pour les prérequis.
+
+Pour reproduire le diagnostic du lot de décembre 2026, configurer la connexion de test
+et exécuter depuis la racine du dépôt avec les dépendances de `requirements/ml.txt` :
+
+```sh
+python -m ml.v2.train_model --diagnose --fixed-pair --horizon-minutes 60 --simulated-lag-minutes 60 --validation-start 2026-07-23T00:00:00+00:00 --test-start 2026-12-01T00:00:00+00:00 --folds 3
+```
+
+La disponibilité de l’historique est simulée. Les modèles issus de cet essai restent expérimentaux.
+
+## Pipeline V1 et notebook de démonstration
+
 Le [notebook principal](../notebooks/L5_ML.ipynb) utilise les mêmes fonctions que la CLI.
 Son exemple autonome fonctionne sans base. La commande suivante lit la table PostgreSQL
 gold_ml_features existante et demande une autorisation explicite de simuler les retards.
@@ -15,7 +33,7 @@ Les modèles, métadonnées, graphiques et métriques de simulation sont isolés
 ml/demo_output/. L’API et Dash conservent leurs chemins existants. Les métriques
 historiques versionnées restent celles d’une ancienne simulation.
 
-## Protocole
+### Protocole
 
 - Janvier à août 2025 UTC pour l’apprentissage, septembre 2025 UTC pour le test.
 - Les seuils de trafic et le seuil du score simulé sont calibrés sur l’apprentissage.
@@ -28,7 +46,7 @@ historiques versionnées restent celles d’une ancienne simulation.
 - Le tableau de classification compare deux modèles de référence et XGBoost optimisé.
   La régression est évaluée en minutes avec MAE, RMSE et R².
 
-## Limites
+### Limites
 
 Ces métriques ne mesurent pas la prévision de retards réels. Les cibles simulées
 dépendent des variables explicatives. Les seuils synthétiques utilisent toute la période
