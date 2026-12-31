@@ -1,6 +1,7 @@
 """Backfill historique des données Air France-KLM."""
 
 import argparse
+import time
 
 from datetime import date, datetime, timedelta, timezone
 
@@ -155,14 +156,30 @@ def estimate_calls(directions):
     return AFKLM_ESTIMATED_CALLS_PER_DIRECTION * len(directions)
 
 
+# Temps cumulé de pause pour tout le lot, hors traitement des vols.
+MAX_QUOTA_WAIT_SECONDS = 300
+QUOTA_POLL_SECONDS = 5
+
+
 def execute_jobs(jobs, quota):
     tracker = IngestionTracker()
     extractor = AirFranceKLM()
     create_unique_index(COLLECTION, UNIQUE_FIELDS)
 
+    wait_left = MAX_QUOTA_WAIT_SECONDS
     for day, directions in jobs:
-        remaining = quota.get_usage()["remaining"]
         required = estimate_calls(directions)
+        remaining = quota.get_usage()["remaining"]
+        if remaining < required and wait_left > 0:
+            logger.info(
+                "Attente quota pour %s | Disponible : %s | Estimation : %s | Max : %s s",
+                day, remaining, required, wait_left,
+            )
+            while remaining < required and wait_left > 0:
+                pause = min(QUOTA_POLL_SECONDS, wait_left)
+                time.sleep(pause)
+                wait_left -= pause
+                remaining = quota.get_usage()["remaining"]
         if remaining < required:
             logger.warning(
                 "Budget estimé insuffisant pour %s | Disponible : %s | Estimation : %s",
