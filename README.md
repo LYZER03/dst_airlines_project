@@ -1,6 +1,11 @@
 # DST Airlines
 
-Projet de certification Data Engineer pour l’analyse et la prédiction des retards de vols. La carte Next.js simule 18 vols européens. Le tableau de bord Dash explore les données historiques et les prédictions du pipeline. Les deux interfaces fonctionnent indépendamment.
+DST Airlines analyse les retards à Paris-CDG. La carte Next.js simule 18 vols européens.
+La page `/historique` consulte les données Gold 2026 via les API V2 authentifiées.
+Pour connecter le site aux API, suivre le [guide de routage](apps/web/API.md).
+
+Le tableau de bord Dash utilise encore la table historique `gold_ml_features` ou des données de démonstration.
+Le [guide ML](ml/README.md) distingue ce parcours des modèles V2 suivis dans MLflow.
 
 ## Lancer la carte
 
@@ -58,6 +63,9 @@ python -m uvicorn services.backend.main:app --port 8001
 - Construire uniquement l’image du backend avec `docker build -f services/backend/Dockerfile -t dst-backend .`. Dans un conteneur, adapter PG_HOST et MONGO_HOST au réseau utilisé.
 
 ## Pipeline 2026 sur bases de test
+
+Les [sept DAG Airflow](infra/airflow/README.md) sont définis dans `infra/airflow/dags/`.
+Pour le rejeu Kafka, consulter les [consignes de test](pipelines/streaming/v2/README.md).
 
 Après validation de P0 et de Silver, utiliser une copie complète et stable sur
 `127.0.0.1:27018`, base `dst_silver_test`. Les jours de 2026 présents dans Bronze

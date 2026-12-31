@@ -1,8 +1,8 @@
 # DST Airlines • Orchestration Airflow
 
-Le dossier `infra/airflow/dags` définit sept DAG dans six fichiers. Le fichier
-`dst_afklm.py` en déclare deux. Ne pas ajouter le dossier historique
-`orchestration/dags` à la découverte de ces DAG.
+Les six fichiers de [dags/](dags/) définissent sept DAG. Le fichier
+`dst_afklm.py` regroupe la collecte quotidienne et le rattrapage.
+Configurer la découverte Airflow sur `infra/airflow/dags/` uniquement.
 
 Les sept DAG sont créés en pause, sans rattrapage automatique du calendrier
 ni nouvelle tentative de tâche. Chaque DAG accepte une exécution active.

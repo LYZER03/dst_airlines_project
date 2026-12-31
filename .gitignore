@@ -28,3 +28,15 @@ notebooks/ml/demo_output/
 
 data/exports/
 *.parquet
+
+# Local environments and generated artifacts
+.venv-*/
+*.joblib
+*.bundle
+*.tar.gz
+*.archive.gz
+*.dump
+backups/
+node_modules/
+.next/
+.vercel/
