@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, type ApiClient, type ModelInfo, type Prediction } from "../lib/api";
 import { utcStamp } from "../lib/history";
 import { delay, rate } from "../lib/indicators";
-import { checkPrediction, predictionInput, schedule } from "../lib/prediction";
+import { checkPrediction, isHistoryMode, predictionInput, schedule } from "../lib/prediction";
 import ui from "./Dashboard.module.css";
 import css from "./PredictionPanel.module.css";
 
@@ -17,7 +17,7 @@ export default function PredictionPanel({ api }: { api: ApiClient }) {
     const ctrl = new AbortController();
     api.modelInfo(ctrl.signal).then((model) => {
       if (ctrl.signal.aborted) return;
-      if (model.history_mode !== "strict" || !Number.isSafeInteger(model.horizon_minutes) ||
+      if (!isHistoryMode(model.history_mode) || !Number.isSafeInteger(model.horizon_minutes) ||
           model.horizon_minutes < 0 || typeof model.feature_version !== "string" ||
           !model.classifier || !model.regressor) throw new Error();
       setInfo(model);

@@ -49,11 +49,15 @@ export function predictionInput(form: FormData, horizon: number): PredictionInpu
   };
 }
 
+export function isHistoryMode(mode: unknown): mode is ModelInfo["history_mode"] {
+  return mode === "strict" || mode === "simulated";
+}
+
 export function checkPrediction(value: Prediction, info: ModelInfo) {
   if (value?.model?.feature_version !== info.feature_version ||
       value.model.horizon_minutes !== info.horizon_minutes ||
       value.model.classifier !== info.classifier || value.model.regressor !== info.regressor ||
-      value.model.history_mode !== "strict") {
+      !isHistoryMode(info.history_mode) || value.model.history_mode !== info.history_mode) {
     throw new Error("Modèles modifiés. Rouvrez l’onglet Prédiction.");
   }
   if (typeof value.is_delayed_prediction !== "boolean" ||

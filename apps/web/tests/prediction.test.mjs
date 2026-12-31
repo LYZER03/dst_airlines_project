@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { schedule, predictionInput, checkPrediction } from "../lib/prediction.ts";
+import { schedule, predictionInput, checkPrediction, isHistoryMode } from "../lib/prediction.ts";
 
 function form(values = {}) {
   const data = new FormData();
@@ -51,4 +51,22 @@ test("classe et durée distinctes, version ou probabilité invalide", () => {
   assert.equal(checkPrediction(response, model), response);
   assert.throws(() => checkPrediction(response, { ...model, horizon_minutes: 90 }));
   assert.throws(() => checkPrediction({ ...response, delay_probability: 2 }, model));
+});
+
+test("accepte les modes strict et simulé, refuse un mode inconnu", () => {
+  for (const mode of ["strict", "simulated"]) assert.equal(isHistoryMode(mode), true);
+  for (const mode of ["unknown", "", null, undefined]) assert.equal(isHistoryMode(mode), false);
+});
+
+test("valide AMS-CDG simulé et refuse un changement de mode dans les deux sens", () => {
+  const model = { history_mode: "simulated", feature_version: "2026.1-h60-rolling-simlag60",
+    horizon_minutes: 60, classifier: "logistic", regressor: "xgboost" };
+  const result = { model, is_delayed_prediction: false, delay_probability: 0.27517126869832964,
+    predicted_delay_minutes: 2.829779863357544 };
+  assert.equal(checkPrediction(result, model), result);
+  const strict = { ...model, history_mode: "strict" };
+  assert.throws(() => checkPrediction(result, strict));
+  assert.throws(() => checkPrediction({ ...result, model: strict }, model));
+  const unknown = { ...model, history_mode: "unknown" };
+  assert.throws(() => checkPrediction({ ...result, model: unknown }, unknown));
 });
