@@ -19,7 +19,7 @@ def connect(monkeypatch):
     stub = MagicMock()
     cursor = stub.return_value.cursor.return_value.__enter__.return_value
     cursor.fetchone.return_value = ("dst_gold_test", "on", True)
-    monkeypatch.setattr(database.psycopg2, "connect", stub)
+    monkeypatch.setattr(psycopg2, "connect", stub)
     return stub
 
 

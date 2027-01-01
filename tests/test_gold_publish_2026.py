@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from pipelines.batch.gold import publish_2026 as pub
-from pipelines.batch.silver.transform_silver import transform
+from pipelines.batch.silver.transform_silver import AF, transform
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def db():
         leg[side + "Information"]["times"] = times
         docs.append(
             dict(
-                pub.AF,
+                AF,
                 _id=side,
                 flight_id=side,
                 direction=side,

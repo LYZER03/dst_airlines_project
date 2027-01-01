@@ -1,5 +1,16 @@
 # DST Airlines
 
+**Première visite ?** [Par où commencer ?](docs/prise-en-main.md) Suivez un vol de CDG,
+retrouvez les fichiers de votre rôle et vérifiez une exclusion sans relancer la collecte.
+
+**Essai en équipe** · [Choisir un exercice et noter les blocages](docs/validation-equipe.md).
+Le premier exercice fonctionne avec Python seul, sans accès à la VM.
+
+**Consulter Gold** avec `python -m scripts.gold` sur la base de test configurée ou
+`python -m scripts.gold --demo` pour essayer hors ligne avec trois mouvements fictifs.
+
+[Quel script utiliser ?](scripts/README.md) Retrouver les audits en lecture seule, les tâches planifiées et les diagnostics qui consomment du quota ou écrivent des données.
+
 DST Airlines analyse les retards à Paris-CDG. La carte Next.js simule 18 vols européens.
 La page `/historique` consulte les données Gold 2026 via les API V2 authentifiées.
 Pour connecter le site aux API, suivre le [guide de routage](apps/web/API.md).
@@ -99,13 +110,14 @@ partagent les mêmes clés ML et un nouveau chargement remplace les variables pr
 
 ## Pipeline historique 2025
 
-**Ne pas lancer les commandes suivantes pour le pipeline 2026.** Les scripts historiques
-effacent le contenu de `silver_flights` et remplacent `gold_ml_features`.
-Les réserver à une copie dédiée des données historiques.
+Les [traitements historiques 2025](pipelines/batch/legacy_2025/README.md) remplacent
+`silver_flights` et `gold_ml_features`. Le guide historique regroupe les commandes
+de reconstruction sur copie isolée et explique la différence de calcul du retard.
+Pour consulter les données CDG 2026, utiliser `python -m scripts.gold`.
+
+Pour simuler le modèle historique sur les données déjà disponibles, lancer
 
 ```sh
-python -m pipelines.batch.transform_silver
-python -m pipelines.batch.build_gold
 python -m ml.train_model --demo
 ```
 

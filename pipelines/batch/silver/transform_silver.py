@@ -48,6 +48,16 @@ def checked_schedules(db, day, projection=None):
     return docs
 
 
+def read_verified_day(db, day):
+    """Relier chaque mouvement Silver à sa source Bronze et compter les deux directions."""
+    schedules = checked_schedules(db, day, {field: 1 for field in KEY})
+    expected = [tuple(doc[field] for field in KEY) + (doc["_id"],) for doc in schedules]
+    movements = list(db[COLLECTION].find({**AF, "target_date_str": day}))
+    validate(movements, expected)
+    counts = dict(Counter(doc["direction"] for doc in schedules))
+    return movements, counts
+
+
 def overlapping_rows(db, day, required, numbers):
     """Inclure les concurrents d'autres journées sans les écrire dans le lot du jour."""
     if not numbers:
