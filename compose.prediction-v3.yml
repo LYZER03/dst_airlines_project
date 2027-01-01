@@ -1,0 +1,45 @@
+# Independent demo. Point DST_ML_V3_ARCHIVE at the MLflow run's artifacts directory.
+name: dst_v3_demo
+services:
+  prediction-v3:
+    build:
+      context: .
+      dockerfile: services/prediction/Dockerfile
+    user: "${DST_UID:?Set DST_UID}:${DST_GID:?Set DST_GID}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    cpus: 1.0
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+    ports: ["127.0.0.1:18003:8000"]
+    environment:
+      DST_ENV: test
+      DST_PRODUCTION_ENABLED: "0"
+      DST_ML_V3_ARCHIVE: /archive
+    volumes:
+      - type: bind
+        source: ${DST_ML_V3_ARCHIVE:?Set DST_ML_V3_ARCHIVE}
+        target: /archive
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets: [jwt_secret]
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        JWT_SECRET=$$(cat /run/secrets/jwt_secret)
+        test "$${#JWT_SECRET}" -ge 32
+        export JWT_SECRET
+        exec uvicorn services.prediction.v3.app:app --host 0.0.0.0 --port 8000 --no-access-log
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+secrets:
+  jwt_secret:
+    file: ${DST_SECRET_DIR:?Set DST_SECRET_DIR}/jwt_secret
