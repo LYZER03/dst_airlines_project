@@ -4,8 +4,8 @@ import os
 import pandas as pd
 
 from apps.dashboard.demo import build_display_targets, generate_demo_data
-from ml.features import map_columns
-from ml.inference import load_classifier
+from ml.v1.features import map_columns
+from ml.v1.inference import load_classifier
 from shared.config import METRICS_PATH
 from shared.database import get_postgres_engine
 

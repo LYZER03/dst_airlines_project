@@ -4,10 +4,10 @@ import argparse
 
 from datetime import date, timedelta
 
-from pipelines.batch.extractors.airfrance_klm import AirFranceKLM
-from pipelines.batch.ingestion_tracker import IngestionTracker
+from pipelines.batch.bronze.airfrance_klm import AirFranceKLM
+from pipelines.batch.bronze.ingestion_tracker import IngestionTracker
 
-from pipelines.batch.loaders.mongo_loader import (
+from pipelines.batch.bronze.mongo_loader import (
     create_unique_index,
     bulk_upsert
 )

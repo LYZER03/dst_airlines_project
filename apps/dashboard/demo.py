@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 from apps.dashboard.components import CONDITIONS
-from ml.demo import risk_score
+from ml.v1.demo import risk_score
 
 
 def generate_demo_data(n=5000):

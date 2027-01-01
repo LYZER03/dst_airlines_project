@@ -4,7 +4,6 @@ import argparse
 import hashlib
 import json
 import os
-from collections import Counter
 from contextlib import closing
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
@@ -13,10 +12,8 @@ from pathlib import Path
 import psycopg2
 from pymongo import MongoClient
 
-from ..silver.flights import KEY
-from ..silver.publish_2026 import DATABASE, HOST, SCOPE
-from ..silver.quality import validate
-from ..silver.transform_silver import AF, COLLECTION, checked_schedules
+from ..silver.publish_2026 import DATABASE, HOST
+from ..silver.transform_silver import COLLECTION, SCOPE, read_verified_day
 from .aggregations import build_aggregations
 from .extract import _movement
 from .features import build_features
@@ -37,10 +34,8 @@ def read_silver(db):
     expected = {}
     movements = []
     for day in sorted(days):
-        bronze = checked_schedules(db, day, {k: 1 for k in KEY})
-        docs = list(db[COLLECTION].find({**AF, "target_date_str": day}))
-        validate(docs, [tuple(d[k] for k in KEY) + (d["_id"],) for d in bronze])
-        expected[day] = dict(Counter(d["direction"] for d in bronze))
+        docs, counts = read_verified_day(db, day)
+        expected[day] = counts
         movements.extend(_movement(doc, date.fromisoformat(day)) for doc in docs)
     return sorted(movements, key=lambda row: row["bronze_id"]), expected
 

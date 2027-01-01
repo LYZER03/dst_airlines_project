@@ -10,9 +10,8 @@ from pymongo import MongoClient
 
 from pipelines.batch.silver.export_reference import export_reference
 from pipelines.batch.silver.quality import identity
-from pipelines.batch.silver.transform_silver import AF, COLLECTION, persist_test, prepare
+from pipelines.batch.silver.transform_silver import AF, COLLECTION, SCOPE, persist_test, prepare
 
-SCOPE = {**AF, "target_date_str": {"$gte": "2026-01-01", "$lt": "2027-01-01"}}
 
 
 def existing(db, day, rows):

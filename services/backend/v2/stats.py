@@ -3,11 +3,11 @@
 from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from psycopg2.extras import RealDictCursor
 
 from services.backend.auth import get_current_user
-from services.backend.v2.database import get_gold_connection
+from services.backend.v2.database import fetch_page, get_gold_connection, validate_dates
 from services.backend.v2.schemas import DailyStats, HourlyTraffic, Overview, Page, RouteStats
 from shared.api_v2 import Direction
 
@@ -41,10 +41,7 @@ def _filters(
     date_to: date | None = None,
     direction: Direction | None = None,
 ):
-    if any(day.year != 2026 for day in (date_from, date_to) if day is not None):
-        raise HTTPException(422, "Dates limitées à 2026")
-    if date_from and date_to and date_from > date_to:
-        raise HTTPException(422, "Intervalle de dates inversé")
+    validate_dates(date_from, date_to)
     return date_from, date_to, direction
 
 
@@ -66,18 +63,6 @@ def _where(filters, *, hourly=False):
 
 def _paging(limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0, le=2**63 - 1)):
     return limit, offset
-
-
-def _page(columns, source, order, values, page):
-    limit, offset = page
-    with gold_session() as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
-        cur.execute("SELECT COUNT(*) AS total " + source, values)
-        total = cur.fetchone()["total"]
-        cur.execute(
-            f"SELECT {columns} {source} ORDER BY {order} LIMIT %s OFFSET %s",
-            [*values, limit, offset],
-        )
-        return {"limit": limit, "offset": offset, "total": total, "data": cur.fetchall()}
 
 
 @router.get(
@@ -110,7 +95,8 @@ def overview(filters=Depends(_filters)):
 def daily(filters=Depends(_filters), page=Depends(_paging)):
     """Une ligne par journée AF-KLM et direction observées."""
     where, values = _where(filters)
-    return _page(
+    return fetch_page(
+        gold_session,
         "target_date, direction, total_movements, eligible_movements, cancelled_movements, "
         "delayed_movements, delay_rate, avg_delay_minutes",
         "FROM dst_gold.gold_daily_kpis" + where,
@@ -139,7 +125,8 @@ def routes(
     if arrival_airport:
         where += " AND arrival_airport = %s"
         values.append(arrival_airport)
-    return _page(
+    return fetch_page(
+        gold_session,
         "target_date, direction, departure_airport, arrival_airport, eligible_movements, "
         "delayed_movements, delay_rate, avg_delay_minutes, median_delay_minutes",
         "FROM dst_gold.gold_route_stats" + where,
@@ -157,7 +144,8 @@ def routes(
 def traffic(filters=Depends(_filters), page=Depends(_paging)):
     """Trafic prévu AF-KLM. Dates de filtrage en UTC, sans remplissage des heures absentes."""
     where, values = _where(filters, hourly=True)
-    return _page(
+    return fetch_page(
+        gold_session,
         "scheduled_hour_utc, direction, scheduled_movements",
         "FROM dst_gold.gold_hourly_traffic" + where,
         "scheduled_hour_utc, direction",

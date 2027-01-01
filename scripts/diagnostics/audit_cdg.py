@@ -4,17 +4,10 @@ import argparse
 import json
 import re
 from collections import Counter, defaultdict
-from datetime import UTC, date, datetime
+from datetime import date
 
+from pipelines.batch.silver.flights import utc
 from shared.database import get_mongo_db
-
-
-def utc(value):
-    try:
-        dt = datetime.fromisoformat(value)
-        return dt.astimezone(UTC) if dt.utcoffset() is not None else None
-    except (ValueError, TypeError):
-        return None
 
 
 def hour_key(dt):
@@ -111,43 +104,36 @@ def reconcile(db):
     }
 
 
-def audit(db, day, direction, hours, minutes, *, review=None):
-    arrival = direction == "arrival"
-    side = f"{direction}Information"
-    runway = "actualTouchDownTime" if arrival else "actualTakeOffTime"
-    seen = "lastSeen" if arrival else "firstSeen"
-    query = {"target_date_str": day, "direction": direction}
+AUDIT_COUNTERS = (
+    "opensky",
+    "AFR_numerique",
+    "AFR_autre",
+    "HOP",
+    "documents",
+    "multi_segments",
+    "terrestres",
+    "2C_a_verifier",
+    "immatriculation_absente_ou_fictive",
+    "segment_absent",
+    "segment_ambigu",
+    "annules",
+    "detournements_signales",
+    "horaires_incomplets",
+    "retards_calculables",
+    "retards_sup_15",
+    "cibles_avec_heure_meteo",
+    "meteo_heure_prevue",
+    "heure_prevue_hors_jour_UTC",
+    "sans_reference_piste",
+    "candidats_uniques",
+    "ambigus",
+    "sans_candidat",
+)
+
+
+def _index_opensky(db, query, seen, counts):
+    """Regrouper les observations AFR numériques par numéro de vol."""
     sky = defaultdict(list)
-    counts = Counter(
-        dict.fromkeys(
-            [
-                "opensky",
-                "AFR_numerique",
-                "AFR_autre",
-                "HOP",
-                "documents",
-                "multi_segments",
-                "terrestres",
-                "2C_a_verifier",
-                "immatriculation_absente_ou_fictive",
-                "segment_absent",
-                "segment_ambigu",
-                "annules",
-                "detournements_signales",
-                "horaires_incomplets",
-                "retards_calculables",
-                "retards_sup_15",
-                "cibles_avec_heure_meteo",
-                "meteo_heure_prevue",
-                "heure_prevue_hors_jour_UTC",
-                "sans_reference_piste",
-                "candidats_uniques",
-                "ambigus",
-                "sans_candidat",
-            ],
-            0,
-        )
-    )
     for doc in db.bronze_opensky.find(
         {**query, "source": "opensky", "airport": "LFPG"},
         {"raw_data.callsign": 1, f"raw_data.{seen}": 1},
@@ -164,6 +150,17 @@ def audit(db, day, direction, hours, minutes, *, review=None):
             counts["AFR_autre"] += 1
         elif call.startswith("HOP"):
             counts["HOP"] += 1
+    return sky
+
+
+def audit(db, day, direction, hours, minutes, *, review=None):
+    arrival = direction == "arrival"
+    side = f"{direction}Information"
+    runway = "actualTouchDownTime" if arrival else "actualTakeOffTime"
+    seen = "lastSeen" if arrival else "firstSeen"
+    query = {"target_date_str": day, "direction": direction}
+    counts = Counter(dict.fromkeys(AUDIT_COUNTERS, 0))
+    sky = _index_opensky(db, query, seen, counts)
     links = []
     examples = []
     for doc in db.bronze_schedules.find(
@@ -204,15 +201,17 @@ def audit(db, day, direction, hours, minutes, *, review=None):
         counts["immatriculation_absente_ou_fictive"] += int(reg in ("", "XXXXX"))
         times = leg[side].get("times") or {}
         scheduled, actual = utc(times.get("scheduled")), utc(times.get("actual"))
+        number = str(raw.get("flightNumber"))
         if scheduled:
-            counts["meteo_heure_prevue"] += int(hour_key(scheduled) in hours)
+            has_weather = hour_key(scheduled) in hours
+            counts["meteo_heure_prevue"] += int(has_weather)
             counts["heure_prevue_hors_jour_UTC"] += int(scheduled.date().isoformat() != day)
         if scheduled and actual:
             delay = (actual - scheduled).total_seconds() / 60
             counts["retards_calculables"] += 1
-            counts["cibles_avec_heure_meteo"] += int(hour_key(scheduled) in hours)
+            counts["cibles_avec_heure_meteo"] += int(has_weather)
             counts["retards_sup_15"] += int(delay > 15)
-            if str(raw.get("flightNumber")) in ("756", "1000"):
+            if number in ("756", "1000"):
                 examples.append(
                     {
                         "id": doc.get("flight_id"),
@@ -223,20 +222,19 @@ def audit(db, day, direction, hours, minutes, *, review=None):
                 )
         else:
             counts["horaires_incomplets"] += 1
-        ref = utc(times.get(runway))
-        number = str(raw.get("flightNumber"))
-        if not ref:
+        runway_time = utc(times.get(runway))
+        if not runway_time:
             counts["sans_reference_piste"] += 1
         matches = []
         if (
-            ref
+            runway_time
             and (raw.get("airline") or {}).get("code") == "AF"
             and re.fullmatch("[0-9]{1,4}", number)
         ):
             matches = [
                 uid
                 for uid, stamp in sky.get(int(number), [])
-                if abs(stamp - ref.timestamp()) <= minutes * 60
+                if abs(stamp - runway_time.timestamp()) <= minutes * 60
             ]
         links.append(matches)
     usage = Counter(uid for matches in links for uid in matches)

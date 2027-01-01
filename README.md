@@ -1,5 +1,16 @@
 # DST Airlines
 
+**Première visite ?** [Par où commencer ?](docs/prise-en-main.md) Suivez un vol de CDG,
+retrouvez les fichiers de votre rôle et vérifiez une exclusion sans relancer la collecte.
+
+**Essai en équipe** · [Choisir un exercice et noter les blocages](docs/validation-equipe.md).
+Le premier exercice fonctionne avec Python seul, sans accès à la VM.
+
+**Consulter Gold** avec `python -m scripts.gold` sur la base de test configurée ou
+`python -m scripts.gold --demo` pour essayer hors ligne avec trois mouvements fictifs.
+
+[Quel script utiliser ?](scripts/README.md) Retrouver les audits en lecture seule, les tâches planifiées et les diagnostics qui consomment du quota ou écrivent des données.
+
 DST Airlines analyse les retards à Paris-CDG. La carte Next.js simule 18 vols européens.
 La page `/historique` consulte les données Gold 2026 via les API V2 authentifiées.
 Pour connecter le site aux API, suivre le [guide de routage](apps/web/API.md).
@@ -19,20 +30,23 @@ npm run dev
 
 Ouvrir [localhost:3000](http://localhost:3000). Aucune base ni clé API n’est nécessaire. Le [guide Next.js](apps/web/README.md) décrit les tests et l’export statique. La simulation reste locale au navigateur. Pour afficher les vols réels, il faudra fournir notamment des coordonnées, un cap et un horaire d’arrivée en plus des scores du backend.
 
-## Retrouver les modules
+## Où modifier le projet ?
 
-| Ancien emplacement | Nouveau chemin | Rôle |
+Pour suivre la météo, ouvrez [la commande de collecte](pipelines/batch/ingestion_weather.py), puis [la lecture de la source](pipelines/batch/bronze/open_meteo.py) et [l’enregistrement dans MongoDB](pipelines/batch/bronze/weather_loader.py). Le [test météo](tests/bronze/test_weather_pipeline.py) montre le résultat attendu.
+
+| Domaine | Code à ouvrir | Tests associés |
 |---|---|---|
-| frontend | [apps/web](apps/web) | Carte Next.js et TypeScript |
-| src/dashboard | [apps/dashboard](apps/dashboard) | Analyse Dash, thème et mode démo |
-| src/api/api.py | [services/prediction](services/prediction) | FastAPI de classification, port 8000 |
-| src/api/backend.py | [services/backend](services/backend) | FastAPI avec JWT, port 8001 |
-| src/ingestion/etl_batch | [pipelines/batch](pipelines/batch) | MongoDB Bronze et Silver, PostgreSQL Gold |
-| src/ingestion/streaming_kafka | [pipelines/streaming](pipelines/streaming) | Production et consommation Kafka |
-| src/ml_engine | [ml](ml) | Entraînement, métriques, modèles et MLflow |
-| tests_utils et scripts Kafka manuels | [scripts/diagnostics](scripts/diagnostics) | Contrôles manuels pouvant contacter des services externes |
+| Bronze · collecte | [Ingestion AF-KLM](pipelines/batch/ingestion_bronze.py) et [modules Bronze](pipelines/batch/bronze) | [tests/bronze](tests/bronze) |
+| Silver · nettoyage et rapprochement | [pipelines/batch/silver](pipelines/batch/silver) | [tests/silver](tests/silver) |
+| Gold · indicateurs et variables | [pipelines/batch/gold](pipelines/batch/gold) | [tests/gold](tests/gold) |
+| Modèles et MLflow | [ml](ml/README.md) | [tests/ml](tests/ml) |
+| API | [Backend](services/backend) et [prédiction](services/prediction) | [tests/api](tests/api) |
+| Airflow · orchestration | [infra/airflow](infra/airflow) | [tests/airflow](tests/airflow) |
+| Kafka · rejeu des événements | [pipelines/streaming/v2](pipelines/streaming/v2) | [tests/kafka](tests/kafka) |
+| Fonctionnement entre composants | [Dash](apps/dashboard), [configuration commune](shared/config.py) et [scripts](scripts/README.md) | [tests/integration](tests/integration) |
+| Interface Next.js | [apps/web](apps/web) | [apps/web/tests](apps/web/tests) |
 
-Les chemins et connexions sont centralisés dans [shared/config.py](shared/config.py). Les tests automatiques sont dans [tests](tests) et [apps/web/tests](apps/web/tests).
+Depuis la racine, lancer par exemple `python -m pytest -q tests/gold` pour contrôler Gold ou `python -m pytest -q` pour tous les tests Python. [pyproject.toml](pyproject.toml) regroupe les réglages de Pytest et Ruff. Pour le web, suivre le [guide Next.js](apps/web/README.md).
 
 ## Préparer Python et les données
 
@@ -99,13 +113,14 @@ partagent les mêmes clés ML et un nouveau chargement remplace les variables pr
 
 ## Pipeline historique 2025
 
-**Ne pas lancer les commandes suivantes pour le pipeline 2026.** Les scripts historiques
-effacent le contenu de `silver_flights` et remplacent `gold_ml_features`.
-Les réserver à une copie dédiée des données historiques.
+Les [traitements historiques 2025](pipelines/batch/legacy_2025/README.md) exigent
+`--confirm-replace` suivi du nom de la cible. Sans confirmation, ils s’arrêtent avant
+toute connexion. Utiliser uniquement une copie isolée pour reconstruire les données.
+Pour consulter les données CDG 2026, utiliser `python -m scripts.gold`.
+
+Pour simuler le modèle historique sur les données déjà disponibles, lancer
 
 ```sh
-python -m pipelines.batch.transform_silver
-python -m pipelines.batch.build_gold
 python -m ml.train_model --demo
 ```
 
@@ -155,6 +170,6 @@ Les anciennes expérimentations Spark et dbt demandent une installation séparé
 
 - Les cinq onglets Dash se trouvent dans `apps/dashboard/pages/`. Le badge indique **Gold** si la table fournit les colonnes de retard et **Démo** si les cibles sont simulées dans Dash. Gold indique la provenance, sans garantie de retards observés. La version historique du pipeline peut elle-même produire des estimations.
 - Le backend sépare l’authentification JWT et les routes vols, prédictions et météo. Les commandes Uvicorn et les chemins HTTP restent identiques.
-- Dash et le service de prédiction utilisent `ml/inference.py` et les mêmes calculs cycliques que l’entraînement. Publier ensemble le classifieur et ses métadonnées. Des colonnes incompatibles désactivent le modèle. Sans métadonnées, le service conserve la prise en charge de l'ancien format Kafka et Dash utilise son estimation de secours.
+- Dash et le service de prédiction utilisent `ml/v1/inference.py` et les mêmes calculs cycliques que l’entraînement. Publier ensemble le classifieur et ses métadonnées. Des colonnes incompatibles désactivent le modèle. Sans métadonnées, le service conserve la prise en charge de l'ancien format Kafka et Dash utilise son estimation de secours.
 - La carte Next.js conserve ses 18 vols simulés. Les contrôles de recherche, filtres, préférences et simulation sont séparés dans `apps/web/components/`. Les hooks gèrent le temps et le rendu de la carte.
 - GitHub Actions vérifie aussi le typage et la compilation Next.js après `npm ci`.

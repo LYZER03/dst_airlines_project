@@ -40,17 +40,18 @@ def _metrics(y, minutes, predicted, probability, estimates):
     if not len(y):
         return {"support": 0}
     positives = int(y.sum())
+    predicted_positive = predicted.any()
     # Une classe absente rend l'AUC indéfinie. Conserver une matrice 2 x 2.
     return {
         "support": len(y),
         "positives": positives,
         "accuracy": float(np.mean(y == predicted)),
         "precision": float(precision_score(y, predicted, zero_division=0))
-        if predicted.any()
+        if predicted_positive
         else None,
         "recall": float(recall_score(y, predicted, zero_division=0)) if positives else None,
         "f1": float(f1_score(y, predicted, zero_division=0))
-        if positives or predicted.any()
+        if positives or predicted_positive
         else None,
         "roc_auc": float(roc_auc_score(y, probability)) if 0 < positives < len(y) else None,
         "confusion_matrix": confusion_matrix(y, predicted, labels=[0, 1]).tolist(),
@@ -60,8 +61,8 @@ def _metrics(y, minutes, predicted, probability, estimates):
     }
 
 
-def evaluate_final(selection: Selection, split: TemporalSplit):
-    """Évaluer les gagnants sans ajustement, modification de seuil ni nouvelle sélection."""
+def _check_test_split(split):
+    """Refuser tout chevauchement avec les données déjà utilisées."""
     test = split.test
     _check(test)
     meta = test.metadata
@@ -73,20 +74,28 @@ def evaluate_final(selection: Selection, split: TemporalSplit):
     version = meta["feature_version"].iloc[0]
     if meta["decision_utc"].isna().any():
         raise ValueError("Décision de test absente")
+    first_decision = meta["decision_utc"].min()
     for previous in (split.train.metadata, split.validation.metadata):
         if ids.intersection(previous["movement_id"]):
             raise ValueError("Mouvement du test déjà utilisé")
-        if not previous["decision_utc"].lt(meta["decision_utc"].min()).all():
+        if not previous["decision_utc"].lt(first_decision).all():
             raise ValueError("Chevauchement temporel")
         if not previous["feature_version"].eq(version).all():
             raise ValueError("Versions Gold incompatibles")
 
-    clf = selection.classifier
-    classes = list(clf.classes_)
+    return version, first_decision
+
+
+def evaluate_final(selection: Selection, split: TemporalSplit):
+    """Évaluer les gagnants sans ajustement, modification de seuil ni nouvelle sélection."""
+    version, first_decision = _check_test_split(split)
+    test = split.test
+    classifier = selection.classifier
+    classes = list(classifier.classes_)
     if sorted(classes) != [0, 1]:
         raise ValueError("Classes du modèle invalides")
-    predicted = np.asarray(clf.predict(test.X))
-    probability = np.asarray(clf.predict_proba(test.X))[:, classes.index(1)]
+    predicted = np.asarray(classifier.predict(test.X))
+    probability = np.asarray(classifier.predict_proba(test.X))[:, classes.index(1)]
     estimates = np.asarray(selection.regressor.predict(test.X), dtype=float)
     if any(v.shape != (len(test.X),) for v in (predicted, probability, estimates)):
         raise ValueError("Dimensions de prédiction invalides")
@@ -104,11 +113,13 @@ def evaluate_final(selection: Selection, split: TemporalSplit):
         "classifier": selection.classifier_name,
         "regressor": selection.regressor_name,
         "feature_version": version,
-        "first_decision": meta["decision_utc"].min().isoformat(),
-        "last_decision": meta["decision_utc"].max().isoformat(),
+        "first_decision": first_decision.isoformat(),
+        "last_decision": test.metadata["decision_utc"].max().isoformat(),
         "metrics": {
-            name: _metrics(y[m], minutes[m], predicted[m], probability[m], estimates[m])
-            for name, m in groups.items()
+            name: _metrics(
+                y[mask], minutes[mask], predicted[mask], probability[mask], estimates[mask]
+            )
+            for name, mask in groups.items()
         },
     }
 

@@ -11,8 +11,9 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from pipelines.batch.ingestion_opensky import ROOT, archive, load, validate
-from pipelines.batch.ingestion_tracker import LOCK_TIMEOUT_MINUTES
+from pipelines.batch.bronze.ingestion_tracker import LOCK_TIMEOUT_MINUTES
 from shared.database import get_mongo_db
+from shared.opensky_manifest import observation_ids
 
 DIRECTIONS = ("arrival", "departure")
 SKY = {"source": "opensky", "airport": "LFPG"}
@@ -37,9 +38,11 @@ def state(log, manifests, ids, now):
     if len(manifests) > 1:
         return "conflict"
     if manifests:
-        manifest = manifests[0]
-        expected = set(manifest["observation_ids"])
-        if not expected or len(expected) != manifest["unique_records"] or ids - expected:
+        try:
+            expected = observation_ids(manifests[0])
+        except ValueError:
+            return "conflict"
+        if ids - expected:
             return "conflict"
         if (ids == expected and log and log["status"] == "SUCCESS"
                 and log.get("stored_records") == len(ids)):

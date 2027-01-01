@@ -1,5 +1,4 @@
 -r ml.txt
 jupyterlab
-seaborn
 
 -r export.txt

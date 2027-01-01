@@ -1,6 +1,6 @@
 """Vérification de la pagination Air France-KLM."""
 
-from pipelines.batch.extractors.airfrance_klm import AirFranceKLM, flight_params
+from pipelines.batch.bronze.airfrance_klm import AirFranceKLM, flight_params
 from shared.afklm_http import afklm_get, QuotaExceeded
 from shared.config import AFKLM_BASE_URL, API_TIMEOUT
 from shared.logger import get_logger

@@ -4,6 +4,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, timedelta
 from math import fsum, isclose, isfinite
+from operator import itemgetter
 
 from .extract import SILVER_VERSION
 
@@ -106,6 +107,7 @@ def _check_features(eligible, features, horizon, cutoff, lag):
     mode = cutoff.isoformat() if cutoff is not None else "rolling"
     if lag is not None:
         mode += f"-simlag{lag}"
+    version = f"2026.1-h{horizon}-{mode}"
     for uid, row in eligible.items():
         decision = _utc(row["scheduled_utc"]) - timedelta(minutes=horizon)
         limit = min(decision, cutoff) if cutoff is not None else decision
@@ -113,6 +115,7 @@ def _check_features(eligible, features, horizon, cutoff, lag):
         count = mean = rate = None
         if all(route):
             times, sums, delayed = index[route]
+            # Les résultats horodatés exactement à la limite sont exclus.
             count = bisect_left(times, limit)
             if count:
                 mean = sums[count] / count
@@ -120,14 +123,14 @@ def _check_features(eligible, features, horizon, cutoff, lag):
         expected = {
             "decision_utc": decision,
             "scheduled_utc": row["scheduled_utc"],
-            "direction": route[0],
-            "departure_airport": route[1],
-            "arrival_airport": route[2],
+            "direction": row["direction"],
+            "departure_airport": row["departure_airport"],
+            "arrival_airport": row["arrival_airport"],
             "prior_route_flights": count,
             "prior_route_avg_delay_minutes": mean,
             "prior_route_delay_rate": rate,
             "is_delayed": int(row["delay_minutes"] > 15),
-            "feature_version": f"2026.1-h{horizon}-{mode}",
+            "feature_version": version,
         }
         _require(features[uid] == expected, f"Variables ML ou horizon incohérents pour {uid}")
 
@@ -198,9 +201,7 @@ def _check_keys(rows):
 def _check_kpis(expected, actual):
     _require(set(actual) == set(KEYS), "Tables KPI inattendues")
     for table, fields in KEYS.items():
-        def key(row):
-            return tuple(row[name] for name in fields)
-
+        key = itemgetter(*fields)
         wanted = {key(row): row for row in expected[table]}
         received = {key(row): row for row in actual[table]}
         _require(len(received) == len(actual[table]), f"Clé dupliquée dans {table}")

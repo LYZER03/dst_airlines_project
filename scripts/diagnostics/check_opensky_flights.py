@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
-from pipelines.batch.extractors.opensky import AIRPORT, FIELDS, FlightError, fetch_day
+from pipelines.batch.bronze.opensky import AIRPORT, FIELDS, FlightError, fetch_day
 from shared.opensky_auth import OpenSkyAuth, OpenSkyAuthError
 
 

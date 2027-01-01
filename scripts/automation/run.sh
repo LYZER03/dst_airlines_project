@@ -44,11 +44,7 @@ case "$ENVIRONMENT" in
 esac
 
 if [[ "$JOB" == "backfill_weather" ]]; then
-    EXTRA=()
-
-    if [[ $# -eq 1 && "$1" == "--execute" ]]; then
-        EXTRA+=(--execute)
-    elif [[ $# -ne 0 ]]; then
+    if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--execute" ) ]]; then
         echo "Argument météo invalide"
         exit 2
     fi
@@ -57,7 +53,7 @@ if [[ "$JOB" == "backfill_weather" ]]; then
         --schedules-db dst_airlines \
         --target-db "$MONGO_DB" \
         --limit 12 \
-        "${EXTRA[@]}"
+        "$@"
 fi
 
 if [[ "${DST_CHECK_ONLY:-0}" == "1" ]]; then

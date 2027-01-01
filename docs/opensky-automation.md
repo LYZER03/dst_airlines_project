@@ -65,7 +65,7 @@ Pour suspendre les nouveaux lancements, désactiver la tâche dans le Planificat
 Tests hors ligne avec le Python du projet et pytest :
 
 ```bash
-python -m pytest -q tests/test_opensky_sync.py tests/test_opensky_auth.py tests/test_opensky_flights.py
+python -m pytest -q tests/bronze/test_opensky_sync.py tests/bronze/test_opensky_auth.py tests/bronze/test_opensky_flights.py
 ```
 
 Avant activation, contrôler la simulation, les permissions SSH/SCP, la sauvegarde,

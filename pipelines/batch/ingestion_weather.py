@@ -3,9 +3,16 @@
 import argparse
 from datetime import date
 
-from pipelines.batch.extractors.open_meteo import fetch_day
-from pipelines.batch.ingestion_tracker import IngestionTracker
-from pipelines.batch.loaders.weather_loader import PROFILE, ensure_index, store_weather, weather_key
+from pipelines.batch.bronze.open_meteo import fetch_day
+from pipelines.batch.bronze.ingestion_tracker import IngestionTracker
+from pipelines.batch.bronze.weather_loader import (
+    PROFILE,
+    WEATHER_JOB,
+    ensure_index,
+    store_weather,
+    weather_is_complete,
+    weather_key,
+)
 from shared.database import get_mongo_db
 from shared.logger import get_logger
 
@@ -17,27 +24,12 @@ def ingest_day(day: str, force: bool = False):
     db = get_mongo_db()
     ensure_index(db)
     tracker = IngestionTracker()
-    key = weather_key(day)
-    # Le tracker historique utilise direction comme dimension du traitement.
-    direction = f"weather:{PROFILE}"
-    run = tracker.start(
-        source="open-meteo", airport="CDG", direction=direction, day=day, force=force
-    )
-    if run is None:
-        state = (
-            tracker.collection.find_one(
-                {
-                    "source": "open-meteo",
-                    "airport": "CDG",
-                    "direction": direction,
-                    "target_date_str": day,
-                }
-            )
-            or {}
-        )
-        if state.get("status") != "SUCCESS" or db.bronze_weather.count_documents(key) != 1:
+    run_id = tracker.start(**WEATHER_JOB, day=day, force=force)
+    if run_id is None:
+        if not weather_is_complete(db, day):
             raise RuntimeError("Traitement actif ou incohérence entre logs et Bronze")
         return "SKIPPED"
+
     try:
         document = fetch_day(day)
         if document["target_date_str"] != day:
@@ -46,15 +38,15 @@ def ingest_day(day: str, force: bool = False):
         if status == "VARIANT":
             logger.warning("%s | Variante à examiner dans bronze_weather_variants", day)
         tracker.success(
-            run_id=run,
+            run_id=run_id,
             extracted=1,
             inserted=int(status == "INSERTED"),
             modified=0,
-            stored=db.bronze_weather.count_documents(key),
+            stored=db.bronze_weather.count_documents(weather_key(day)),
         )
         return status
     except Exception as error:
-        tracker.fail(run, error)
+        tracker.fail(run_id, error)
         raise
 
 

@@ -4,7 +4,7 @@ from dash import dcc, html
 
 from apps.dashboard.components import CONDITIONS, DAY_NAMES, MONTH_NAMES, PALETTE, dark_layout
 from apps.dashboard.data import C, df, meta, model
-from ml.inference import feature_row, predict
+from ml.v1.inference import feature_row, predict
 
 
 def prediction_fields(origins):

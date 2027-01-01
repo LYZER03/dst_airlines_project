@@ -3,17 +3,17 @@
 import argparse
 import pandas as pd
 
-from ml.artifacts import export_artifacts, log_mlflow
-from ml.demo import demo_targets
-from ml.evaluation import (
+from ml.v1.artifacts import export_artifacts, log_mlflow
+from ml.v1.demo import demo_targets
+from ml.v1.evaluation import (
     evaluate_classifier,
     feature_importances,
     plot_classification,
     plot_feature_importances,
 )
-from ml.features import map_columns, split_periods, build_features, define_feature_sets
-from ml.preprocessing import build_preprocessor
-from ml.training import train_classifiers, train_regressors, optimize_xgboost
+from ml.v1.features import map_columns, split_periods, build_features, define_feature_sets
+from ml.v1.preprocessing import build_preprocessor
+from ml.v1.training import train_classifiers, train_regressors, optimize_xgboost
 from shared import config
 from shared.database import get_postgres_engine
 
