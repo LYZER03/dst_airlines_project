@@ -2,7 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Clock3, Settings, X } from "lucide-react";
 import { defaults, flights, utc, type Flight } from "../lib/flights";
-import FlightMap from "./FlightMap";
+import dynamic from "next/dynamic";
+import FlatMap from "./FlightMap";
+import type { MapProps } from "../hooks/useFlightMap";
 import FlightPanel from "./FlightPanel";
 
 import { useSimulation } from "../hooks/useSimulation";
@@ -12,6 +14,28 @@ import { MapPreferences } from "./MapPreferences";
 import { SimulationControls } from "./SimulationControls";
 
 type Menu = "results" | "prefs" | "simulation" | "flightlist" | "tip" | null;
+
+const Scene = dynamic(() => import("./map3d/Scene"), {
+  ssr: false,
+  loading: () => (
+    <div role="status" className="mapbottom">
+      Chargement de la carte 3D…
+    </div>
+  ),
+});
+function FlightMap(props: MapProps) {
+  const [flat, setFlat] = useState(false);
+  if (flat)
+    return (
+      <>
+        <FlatMap {...props} />
+        <button className="retryScene" onClick={() => setFlat(false)}>
+          Réessayer la 3D
+        </button>
+      </>
+    );
+  return <Scene {...props} fallback={() => setFlat(true)} />;
+}
 
 export default function FlightTracker() {
   const [selected, setSelected] = useState<Flight | null>(null);

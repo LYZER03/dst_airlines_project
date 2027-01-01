@@ -1,0 +1,182 @@
+.glHost {
+  position: absolute;
+  inset: 0;
+  background: #081626;
+}
+.glHost .maplibregl-canvas {
+  pointer-events: auto;
+}
+.glSurface .wxOverlay {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+.glSurface .maplibregl-ctrl-attrib {
+  font:
+    11px/1.45 Arial,
+    sans-serif;
+  background: #f8fafc;
+  color: #152336;
+}
+.glSurface .maplibregl-ctrl-bottom-right {
+  bottom: 0;
+  right: calc(var(--side) + 32px);
+  z-index: 5;
+}
+#panel[hidden] ~ .glSurface .maplibregl-ctrl-bottom-right {
+  right: 4px;
+}
+.glSurface .marker.model svg,
+.glSurface .marker.model:before,
+.glSurface .marker.model:after {
+  display: none;
+}
+.glSurface .marker.model .tag {
+  bottom: calc(100% + 45px);
+  border-left: 3px solid var(--status);
+}
+.glSurface .marker.model:hover {
+  background: none;
+}
+.glMenu {
+  position: absolute;
+  top: calc(var(--pad) + 54px);
+  left: var(--pad);
+  z-index: 4;
+}
+.glTrigger,
+.retryScene {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 550;
+  background: #101825f7;
+  color: #e3edf8;
+  border: 1px solid #354354;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px #02071133;
+}
+.glTrigger svg,
+.glTrigger[aria-expanded="true"] {
+  color: #8fbfff;
+}
+.glMenu .glOptions {
+  width: 242px;
+  left: 0;
+  top: 48px;
+  max-height: calc(100dvh - var(--head) - 154px);
+  padding: 10px;
+}
+.glOptions h2,
+.glOptions > button {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  min-height: 42px;
+  width: 100%;
+  margin: 0;
+  gap: 12px;
+  justify-content: flex-start;
+  font-size: 14px;
+  border-radius: 6px;
+}
+.glOptions h2 button,
+.glOptions > button span {
+  margin-left: auto;
+}
+.glOptions > button:hover,
+.glTrigger:hover {
+  background: #24344b;
+}
+.glOptions > button span {
+  border-radius: 8px;
+  width: 28px;
+  height: 16px;
+  background: #44536a;
+  padding: 3px;
+}
+.glOptions > button span:after {
+  display: block;
+  content: "";
+  height: 10px;
+  width: 10px;
+  background: white;
+  border-radius: 50%;
+}
+.glOptions > button[aria-pressed="true"] span {
+  background: #286ff1;
+}
+.glOptions > button[aria-pressed="true"] span:after {
+  margin-left: auto;
+}
+.glOptions hr {
+  border: 0;
+  border-top: 1px solid #304053;
+  margin: 6px;
+}
+.glWarning {
+  position: absolute;
+  bottom: 10px;
+  left: 35%;
+  background: #151e2f;
+  color: #ffd69b;
+  font-size: 12px;
+  padding: 6px;
+}
+.retryScene {
+  position: absolute;
+  top: calc(var(--pad) + 56px);
+  left: var(--pad);
+}
+@media (min-width: 761px) and (max-width: 970px) {
+  .glMenu,
+  .retryScene {
+    top: 124px;
+  }
+}
+@media (max-width: 760px) {
+  .glMenu,
+  .retryScene {
+    right: 12px;
+    left: auto;
+    top: 62px;
+  }
+  .glMenu .glOptions {
+    right: 0;
+    left: auto;
+    max-height: calc(100dvh - var(--head) - 164px);
+  }
+  .glSurface .maplibregl-ctrl-bottom-right,
+  #panel[hidden] ~ .glSurface .maplibregl-ctrl-bottom-right {
+    right: 0;
+    bottom: 56px;
+  }
+  #panel:not([hidden]) ~ .glSurface .maplibregl-ctrl-bottom-right {
+    bottom: 54%;
+  }
+  .glWarning {
+    top: calc(100% - 104px);
+    bottom: auto;
+    left: 8px;
+  }
+}
+@media (max-width: 599px) {
+  .glMenu,
+  .retryScene {
+    top: 98px;
+  }
+}
+.glOptions small {
+  display: block;
+  color: #aab8ca;
+  font-size: 12px;
+  padding: 8px 10px;
+}
+
+.glMenu .glOptions {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
