@@ -27,3 +27,13 @@
 !pipelines/batch/silver/
 !pipelines/batch/silver/*.py
 pipelines/batch/silver/export_reference.py
+
+!services/prediction/v3/
+!services/prediction/v3/*.py
+!ml/v3/
+!ml/v3/__init__.py
+!ml/v3/extract.py
+!ml/v3/training.py
+!ml/v31/
+!ml/v31/__init__.py
+!ml/v31/search.py
