@@ -7,15 +7,14 @@ from pathlib import Path
 
 from pymongo import MongoClient
 
-from .transform_silver import AF, COLLECTION, read_verified_day
+from .transform_silver import COLLECTION, SCOPE, read_verified_day
 
 
 def build_reference(db):
     if db.name != "dst_silver_test" or db.client.address != ("127.0.0.1", 27018):
         raise ValueError("Copie Silver isolée requise")
-    scope = {**AF, "target_date_str": {"$gte": "2026-01-01", "$lt": "2027-01-01"}}
-    days = set(db.bronze_schedules.distinct("target_date_str", scope))
-    if not days or days != set(db[COLLECTION].distinct("target_date_str", scope)):
+    days = set(db.bronze_schedules.distinct("target_date_str", SCOPE))
+    if not days or days != set(db[COLLECTION].distinct("target_date_str", SCOPE)):
         raise ValueError("Journées Bronze et Silver absentes ou différentes")
     report = {}
     seen = set()

@@ -5,7 +5,8 @@ import json
 from collections import Counter
 from datetime import date
 
-from scripts.diagnostics.audit_cdg import audit, utc, weather_hours
+from pipelines.batch.silver.flights import utc
+from scripts.diagnostics.audit_cdg import audit, weather_hours
 from shared.database import get_mongo_db
 
 DIRECTIONS = ("arrival", "departure")

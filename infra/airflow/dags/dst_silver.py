@@ -17,7 +17,7 @@ from airflow.sdk import dag, task
 def silver_cdg():
     @task(task_id="prepare_validate_export", retries=0)
     def process():
-        from infra.airflow.silver_runner import run
+        from infra.airflow.runners.silver_runner import run
 
         run()
 

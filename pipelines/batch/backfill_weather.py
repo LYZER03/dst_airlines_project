@@ -4,7 +4,7 @@ import argparse
 from datetime import date
 
 from pipelines.batch.ingestion_weather import ingest_day
-from pipelines.batch.loaders.weather_loader import PROFILE, weather_key
+from pipelines.batch.bronze.weather_loader import weather_is_complete
 from shared.database import get_mongo_db
 from shared.logger import get_logger
 
@@ -26,17 +26,7 @@ def plan(schedules, target, start=None, end=None):
             raise ValueError(f"Date AF-KLM invalide : {day!r}")
         if (start and day < start.isoformat()) or (end and day > end.isoformat()):
             continue
-        key = {
-            "source": "open-meteo",
-            "airport": "CDG",
-            "direction": f"weather:{PROFILE}",
-            "target_date_str": day,
-        }
-        state = target.ingestion_logs.find_one(key, {"status": 1}) or {}
-        count = target.bronze_weather.count_documents(weather_key(day))
-        if count > 1 or (state.get("status") == "SUCCESS" and count != 1):
-            raise RuntimeError(f"{day} : incohérence entre suivi et Bronze")
-        if state.get("status") != "SUCCESS":
+        if not weather_is_complete(target, day):
             jobs.append(day)
     return sorted(jobs)
 

@@ -12,8 +12,8 @@ from pathlib import Path
 import psycopg2
 from pymongo import MongoClient
 
-from ..silver.publish_2026 import DATABASE, HOST, SCOPE
-from ..silver.transform_silver import COLLECTION, read_verified_day
+from ..silver.publish_2026 import DATABASE, HOST
+from ..silver.transform_silver import COLLECTION, SCOPE, read_verified_day
 from .aggregations import build_aggregations
 from .extract import _movement
 from .features import build_features

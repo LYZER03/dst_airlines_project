@@ -9,8 +9,8 @@ from pathlib import Path
 
 from pymongo.errors import PyMongoError
 
-from pipelines.batch.extractors.opensky import AIRPORT, FIELDS
-from pipelines.batch.ingestion_tracker import IngestionTracker
+from pipelines.batch.bronze.opensky import AIRPORT, FIELDS
+from pipelines.batch.bronze.ingestion_tracker import IngestionTracker
 from shared.database import get_mongo_db
 
 ROOT = Path.home() / "dst_data" / "opensky"

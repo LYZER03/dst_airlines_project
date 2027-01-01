@@ -5,5 +5,5 @@ import sys
 from pipelines.batch.legacy_2025.transform_silver import main
 
 if __name__ == "__main__":
-    print("Pipeline 2025 : remplacement de silver_flights.", file=sys.stderr)
+    print("Pipeline 2025 : confirmation requise pour remplacer silver_flights.", file=sys.stderr)
     main()

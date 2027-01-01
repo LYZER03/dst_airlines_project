@@ -2,10 +2,12 @@ import pandas as pd
 import numpy as np
 from pymongo import MongoClient
 from sqlalchemy import create_engine
+from pipelines.batch.legacy_2025 import confirm_replacement
 from shared.config import MONGO_DB, MONGO_URI, POSTGRES_URI
 
 
-def main():
+def main(argv=None):
+    confirm_replacement("gold_ml_features", argv)
     print("1. Extraction des données Silver depuis MongoDB........")
     mongo_client = MongoClient(MONGO_URI)
     mongo_db = mongo_client[MONGO_DB]

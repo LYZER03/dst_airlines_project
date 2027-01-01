@@ -19,12 +19,10 @@ def build(job: str, hour: int):
     def pipeline():
         @task(task_id=job, retries=0)
         def process():
-            from infra.airflow.afklm_runner import run
+            from infra.airflow.runners.collection import interval_end
+            from infra.airflow.runners.afklm_runner import run
 
-            end = get_current_context().get("data_interval_end")
-            if end is None:
-                raise ValueError("Exécution sans intervalle daté")
-            run(job, end)
+            run(job, interval_end(get_current_context()))
 
         process()
 

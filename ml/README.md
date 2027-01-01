@@ -1,5 +1,14 @@
 # Expériences ML du livrable 5
 
+## Quelle version ouvrir ?
+
+| Mon objectif | Version et point d’entrée | Données et effets de la commande |
+|---|---|---|
+| Comprendre les prédictions de la page historique ou le traitement Airflow | **[V2](v2/train_model.py)** | Le [plan hors ligne](#premier-essai-hors-ligne) ne contacte aucune base. Le diagnostic et l’entraînement lisent `dst_gold_test`. |
+| Rejouer le notebook 2025 ou comprendre Dash | [V1](train_model.py) et [ses fonctions](v1/) | `python -m ml.train_model --demo` lit `gold_ml_features` dans PostgreSQL, simule les retards et écrit dans `ml/demo_output/`. |
+| Comparer des modèles à une heure du vol sur le lot de production | [V3](v3/train_model.py) | Sans option, le diagnostic lit `dst_db` sur la VM. Avec `--train`, il enregistre les modèles. Ajouter `--final` pour évaluer sur le jeu de test. |
+| Comparer les résultats à V3 et régler le seuil d’alerte | [V3.1](v31/README.md) | Même lecture de production que V3. Le choix du seuil se fait sur la validation. Cette commande ne propose pas `--final`. |
+
 ## Première visite · suivre une prédiction
 
 Commencer par **V2** pour comprendre les résultats de la page historique. Deux modèles répondent à deux questions différentes. Le classifieur estime si le retard dépassera 15 minutes. Le régresseur estime l’écart en minutes entre l’horaire réel et l’horaire prévu.
@@ -35,23 +44,14 @@ Le résultat attendu contient `"mode": "plan"` et `"iterations": 0`. La paire fi
 
 Le mode `--diagnose` lit Gold. Le mode `--train` entraîne et évalue sur la validation. En V2, seuls `--train --final --output-dir` avec un dossier explicite produisent l’archive finale. Ajouter `--mlflow` à cette étape pour enregistrer l’expérience.
 
-### Quelle version ouvrir ?
-
-| Version | Usage | Point d’entrée |
-|---|---|---|
-| V1 | Simulation historique 2025, Dash et ancienne API | [Prédiction historique](inference.py) |
-| V2 | Parcours CDG 2026 de l’équipe, base de test et Airflow | [Commande V2](v2/train_model.py) |
-| V3 | Comparaison rétrospective sur un autre lot, à une heure du vol | [Commande V3](v3/train_model.py) |
-| V3.1 | Comparaison avec V3 et réglage du seuil en validation | [Guide V3.1](v31/README.md) |
-
-V3 et V3.1 partagent [l’extraction](v3/extract.py) et [l’archivage](v3/artifacts.py). Leurs expériences MLflow restent distinctes, `dst_cdg_v3_retrospective` et `dst_cdg_v31_retrospective`. Contrairement au plan V2, les commandes V3 et V3.1 sans option lisent la base de production en lecture seule.
+V3 et V3.1 partagent [l’extraction](v3/extract.py) et [l’archivage](v3/artifacts.py). Leurs expériences MLflow restent distinctes, `dst_cdg_v3_retrospective` et `dst_cdg_v31_retrospective`. Leur accès à la production est en lecture seule.
 
 ## Modèles V2 sur les données Gold 2026
 
 Le module [ml.v2.train_model](v2/train_model.py) lit la table
 `dst_gold.gold_ml_features_v2` dans la base de test `dst_gold_test`.
 Le mode `--diagnose` contrôle les périodes avant tout entraînement.
-Consulter les [paramètres du traitement ML](../infra/airflow/ML.md) pour les prérequis.
+Consulter les [paramètres du traitement ML](../infra/airflow/guides/ML.md) pour les prérequis.
 
 Pour reproduire le diagnostic du lot de décembre 2026, configurer la connexion de test
 et exécuter depuis la racine du dépôt avec les dépendances de `requirements/ml.txt` :

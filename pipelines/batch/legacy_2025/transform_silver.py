@@ -1,12 +1,37 @@
+from uuid import uuid4
+
 import pandas as pd
 from pymongo import MongoClient
 import holidays
 from datetime import datetime, timezone
 import numpy as np
+from pipelines.batch.legacy_2025 import confirm_replacement
 from shared.config import MONGO_DB, MONGO_URI
 
 
-def main():
+def _publish_silver(db, documents):
+    """Ne remplacer le lot précédent qu’après une écriture complète."""
+    if not documents:
+        raise ValueError("Aucun vol Air France après filtrage. Silver conservé.")
+
+    target = db.silver_flights
+    if target.options() or set(target.index_information()) - {"_id_"}:
+        raise RuntimeError("Collection Silver personnalisée. Remplacement refusé.")
+
+    name = f"silver_flights_staging_{uuid4().hex}"
+    stage = db.create_collection(name)
+    try:
+        stage.insert_many(documents)
+        if stage.count_documents({}) != len(documents):
+            raise RuntimeError("Lot Silver incomplet. Remplacement refusé.")
+        stage.rename("silver_flights", dropTarget=True)
+    except Exception:
+        db.drop_collection(name)
+        raise
+
+
+def main(argv=None):
+    confirm_replacement("silver_flights", argv)
     # ==========================================
     # 1. CONNEXION À MONGODB
     # ==========================================
@@ -97,7 +122,7 @@ def main():
     df_afr['duration_min'] = df_afr['duration_min'].replace({np.nan: None})
 
     fr_holidays = holidays.France()
-    df_afr['day_of_week'] = df_afr['arrival_ts'].dt.weekday
+    df_afr['day_of_week'] = df_afr['arrival_ts'].dt.day_of_week
     df_afr['month'] = df_afr['arrival_ts'].dt.month
     df_afr['is_weekend'] = df_afr['day_of_week'].isin([5, 6])
     df_afr['is_holiday'] = df_afr['arrival_ts'].dt.date.apply(lambda d: d in fr_holidays)
@@ -147,14 +172,8 @@ def main():
         }
         silver_documents.append(doc)
 
-    # Idempotence : On vide la collection avant d'insérer pour éviter les doublons si on relance le script
-    db.silver_flights.delete_many({})
-
-    if silver_documents:
-        db.silver_flights.insert_many(silver_documents)
-        print(f"✅ Succès : {len(silver_documents)} vols Air France ont été insérés en couche Silver !")
-    else:
-        print("⚠️ Aucun vol Air France trouvé après filtrage.")
+    _publish_silver(db, silver_documents)
+    print(f"Silver mis à jour avec {len(silver_documents)} vols Air France.")
 
 
 if __name__ == "__main__":

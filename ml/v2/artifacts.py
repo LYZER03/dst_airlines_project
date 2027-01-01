@@ -32,9 +32,17 @@ def _json(data):
 
 def _versions():
     result = {"python": platform.python_version()}
-    for package in ("scikit-learn", "pandas", "numpy", "joblib", "xgboost", "mlflow"):
+    for package in (
+        "scikit-learn",
+        "pandas",
+        "numpy",
+        "joblib",
+        "xgboost",
+        "xgboost-cpu",
+        "mlflow",
+    ):
         try:
-            result[package] = version(package)
+            result.setdefault(package.removesuffix("-cpu"), version(package))
         except PackageNotFoundError:
             continue
     return result
@@ -55,10 +63,11 @@ def _winning_params(selection):
                 ):
                     params[f"{task}.{key}"] = value
         for score in selection.scores:
-            if score["task"] == task and score["model"] == name:
-                for key, value in score["params"].items():
-                    key = key.removeprefix("model__")
-                    params[f"{task}.{key}"] = "None" if value is None else value
+            if score["task"] != task or score["model"] != name:
+                continue
+            for key, value in score["params"].items():
+                key = key.removeprefix("model__")
+                params[f"{task}.{key}"] = "None" if value is None else value
     return params
 
 
@@ -111,6 +120,7 @@ def _client(root):
 
 
 def _track(root, archive, metadata, evaluation):
+    """Enregistrer les paramètres retenus, les scores numériques et les fichiers du test."""
     client = _client(root)
     location = (root / "mlruns").as_uri()
     experiment = client.get_experiment_by_name(EXPERIMENT)
@@ -121,25 +131,25 @@ def _track(root, archive, metadata, evaluation):
             raise ValueError("Emplacement MLflow différent du dossier local")
         experiment_id = experiment.experiment_id
     run = client.create_run(experiment_id, tags={"mlflow.runName": archive.name})
-    uid = run.info.run_id
+    run_id = run.info.run_id
     try:
         for key in ("source", "feature_version", "history_mode", "classifier", "regressor"):
-            client.log_param(uid, key, metadata[key])
+            client.log_param(run_id, key, metadata[key])
         for key, value in metadata["winning_params"].items():
-            client.log_param(uid, key, str(value))
+            client.log_param(run_id, key, str(value))
         for name, period in metadata["periods"].items():
             for field, value in period.items():
-                client.log_param(uid, f"{name}_{field}", value)
+                client.log_param(run_id, f"{name}_{field}", value)
         for group, metrics in evaluation["metrics"].items():
             for key, value in metrics.items():
                 if isinstance(value, (int, float)):
-                    client.log_metric(uid, f"{group}_{key}", float(value))
-        client.log_artifacts(uid, str(archive))
-        client.set_terminated(uid, status="FINISHED")
+                    client.log_metric(run_id, f"{group}_{key}", float(value))
+        client.log_artifacts(run_id, str(archive))
+        client.set_terminated(run_id, status="FINISHED")
     except Exception:
-        client.set_terminated(uid, status="FAILED")
+        client.set_terminated(run_id, status="FAILED")
         raise
-    return uid
+    return run_id
 
 
 def save_run(
@@ -178,10 +188,10 @@ def save_run(
         joblib.dump(selection.classifier, staging / "classifier.joblib", compress=3)
         joblib.dump(selection.regressor, staging / "regressor.joblib", compress=3)
         staging.rename(archive)
-    uid = None
+    run_id = None
     if tracking:
         try:
-            uid = _track(root, archive, metadata, evaluation)
+            run_id = _track(root, archive, metadata, evaluation)
         except Exception as exc:
             raise RuntimeError(f"Échec MLflow. Archive locale conservée dans {archive}") from exc
-    return {"archive": str(archive), "mlflow_run_id": uid}
+    return {"archive": str(archive), "mlflow_run_id": run_id}

@@ -12,7 +12,7 @@ from datetime import UTC, date, datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from pipelines.batch.extractors.opensky import FIELDS, FlightError, fetch_day
+from pipelines.batch.bronze.opensky import FIELDS, FlightError, fetch_day
 from scripts.diagnostics.check_opensky_flights import save
 from shared.opensky_auth import OpenSkyAuth, OpenSkyAuthError
 

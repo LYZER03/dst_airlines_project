@@ -18,12 +18,10 @@ from airflow.timetables.trigger import CronTriggerTimetable
 def weather_cdg():
     @task(task_id="backfill_weather", retries=0)
     def process():
-        from infra.airflow.weather_runner import run
+        from infra.airflow.runners.collection import interval_end
+        from infra.airflow.runners.weather_runner import run
 
-        end = get_current_context().get("data_interval_end")
-        if end is None:
-            raise ValueError("Exécution sans intervalle daté")
-        run(end)
+        run(interval_end(get_current_context()))
 
     process()
 

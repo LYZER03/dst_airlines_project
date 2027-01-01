@@ -33,9 +33,9 @@ def build_aggregations(movements):
     """Produire les colonnes insérables des trois tables à partir de extract_day."""
     totals = Counter()
     cancelled = Counter()
-    daily = defaultdict(list)
-    routes = defaultdict(list)
-    hourly = Counter()
+    daily_delays = defaultdict(list)
+    route_delays = defaultdict(list)
+    scheduled_by_hour = Counter()
     ids = set()
     keys = set()
 
@@ -62,18 +62,19 @@ def build_aggregations(movements):
                 or not isfinite(delay)
             ):
                 raise ValueError("Mouvement éligible incohérent")
-            daily[pair].append(delay)
+            daily_delays[pair].append(delay)
             origin = (row["departure_airport"] or "").strip()
             destination = (row["arrival_airport"] or "").strip()
             if origin and destination:
-                routes[day, side, origin, destination].append(delay)
+                route_delays[day, side, origin, destination].append(delay)
         elif row["is_eligible"] is False and reason in EXCLUSIONS and delay is None:
             cancelled[pair] += int(reason == "cancelled")
         else:
             raise ValueError("Exclusion Silver incohérente")
 
+        # Le trafic prévu inclut les vols annulés, même sans cible ML.
         if planned is not None and reason not in NON_FLIGHTS:
-            hourly[_hour(planned), side] += 1
+            scheduled_by_hour[_hour(planned), side] += 1
 
     return {
         "gold_daily_kpis": [
@@ -82,7 +83,7 @@ def build_aggregations(movements):
                 "direction": side,
                 "total_movements": count,
                 "cancelled_movements": cancelled[day, side],
-                **_stats(daily[day, side]),
+                **_stats(daily_delays[day, side]),
             }
             for (day, side), count in sorted(totals.items())
         ],
@@ -95,10 +96,10 @@ def build_aggregations(movements):
                 "median_delay_minutes": median(values),
                 **_stats(values),
             }
-            for (day, side, origin, destination), values in sorted(routes.items())
+            for (day, side, origin, destination), values in sorted(route_delays.items())
         ],
         "gold_hourly_traffic": [
             {"scheduled_hour_utc": hour, "direction": side, "scheduled_movements": count}
-            for (hour, side), count in sorted(hourly.items())
+            for (hour, side), count in sorted(scheduled_by_hour.items())
         ],
     }

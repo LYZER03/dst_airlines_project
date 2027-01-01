@@ -12,13 +12,13 @@ from pipelines.batch.ingestion_bronze import (
     ingest_day
 )
 
-from pipelines.batch.ingestion_tracker import (
+from pipelines.batch.bronze.ingestion_tracker import (
     IngestionTracker,
     LOCK_TIMEOUT_MINUTES
 )
 
-from pipelines.batch.extractors.airfrance_klm import AirFranceKLM
-from pipelines.batch.loaders.mongo_loader import create_unique_index
+from pipelines.batch.bronze.airfrance_klm import AirFranceKLM
+from pipelines.batch.bronze.mongo_loader import create_unique_index
 
 from shared.afklm_http import get_quota
 from shared.config import (

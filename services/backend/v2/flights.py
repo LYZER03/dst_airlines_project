@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from psycopg2.extras import RealDictCursor
 
 from services.backend.auth import get_current_user
-from services.backend.v2.database import get_gold_connection
+from services.backend.v2.database import fetch_page, get_gold_connection, validate_dates
 from services.backend.v2.schemas import FlightPage, MovementDetail, Weather
 from shared.api_v2 import Direction
 
@@ -54,10 +54,7 @@ def list_flights(
     offset: int = Query(0, ge=0, le=9223372036854775807),
 ):
     """Dates AF-KLM inclusives. Sans filtre, les mouvements exclus restent visibles."""
-    if any(day.year != 2026 for day in (date_from, date_to) if day is not None):
-        raise HTTPException(422, "Dates limitées à 2026")
-    if date_from and date_to and date_from > date_to:
-        raise HTTPException(422, "Intervalle de dates inversé")
+    validate_dates(date_from, date_to)
     filters = (
         ("target_date >= %s", date_from),
         ("target_date <= %s", date_to),
@@ -74,16 +71,14 @@ def list_flights(
         if value is not None:
             where += " AND " + clause
             values.append(value)
-    with gold_session() as conn, conn.cursor(cursor_factory=RealDictCursor) as cursor:
-        cursor.execute("SELECT COUNT(*) AS total " + where, values)
-        total = cursor.fetchone()["total"]
-        cursor.execute(
-            "SELECT " + FIELDS + where
-            + " ORDER BY scheduled_utc ASC NULLS LAST, movement_id ASC LIMIT %s OFFSET %s",
-            [*values, limit, offset],
-        )
-        rows = cursor.fetchall()
-    return {"limit": limit, "offset": offset, "total": total, "data": rows}
+    return fetch_page(
+        gold_session,
+        FIELDS,
+        where,
+        "scheduled_utc ASC NULLS LAST, movement_id ASC",
+        values,
+        (limit, offset),
+    )
 
 
 @router.get(
@@ -96,13 +91,17 @@ def flight_detail(movement_id: int = Path(..., gt=0, le=9223372036854775807)):
     """Météo de l'heure prévue et statut du rapprochement rétrospectif OpenSky."""
     with gold_session() as conn, conn.cursor(cursor_factory=RealDictCursor) as cursor:
         cursor.execute(
-            "SELECT " + FIELDS + """,
+            "SELECT "
+            + FIELDS
+            + """,
                 runway_utc, date_trunc('hour', scheduled_utc, 'UTC') AS scheduled_hour_utc,
                 weather_status, weather_missing, weather,
                 opensky ->> 'match_status' AS opensky_match_status,
                 opensky ->> 'import_status' AS opensky_import_status,
                 opensky ->> 'callsign' AS callsign, opensky ->> 'icao24' AS icao24
-            """ + SCOPE + " AND movement_id = %s",
+            """
+            + SCOPE
+            + " AND movement_id = %s",
             (movement_id,),
         )
         result = cursor.fetchone()

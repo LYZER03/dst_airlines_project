@@ -11,6 +11,7 @@ on:
       - services/backend/**
       - shared/**
       - ml/*.py
+      - ml/v1/*.py
       - requirements/*.txt
   pull_request:
     paths: *infrastructure
@@ -87,4 +88,4 @@ jobs:
       - run: python -m pip install -r requirements/notebooks.txt pytest
       - run: python -m jupyterlab --version
       - run: python -c "import nbformat; from ml.train_model import prepare_demo, run_demo; nbformat.validate(nbformat.read('notebooks/L5_ML.ipynb', as_version=4))"
-      - run: python -m pytest -q tests/test_export_gold.py
+      - run: python -m pytest -q tests/gold/test_export_gold.py

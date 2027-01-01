@@ -17,7 +17,7 @@ from airflow.sdk import dag, task
 def gold_cdg():
     @task(task_id="verify_reference_and_build_gold", retries=0)
     def process():
-        from infra.airflow.gold_runner import run
+        from infra.airflow.runners.gold_runner import run
 
         run()
 

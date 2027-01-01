@@ -10,6 +10,7 @@ from .weather import attach_weather, index_weather
 
 COLLECTION = "silver_movements"
 AF = {"source": "airfrance_klm", "airport": "CDG"}
+SCOPE = {**AF, "target_date_str": {"$gte": "2026-01-01", "$lt": "2027-01-01"}}
 DIRECTIONS = ("arrival", "departure")
 
 
@@ -30,7 +31,8 @@ def enrich(rows, weather, observations, coverage=None, neighbors=()):
 
 
 def checked_schedules(db, day, projection=None):
-    if date.fromisoformat(day).year != 2026 or date.fromisoformat(day).isoformat() != day:
+    parsed_day = date.fromisoformat(day)
+    if parsed_day.year != 2026 or parsed_day.isoformat() != day:
         raise ValueError("Date attendue au format AAAA-MM-JJ en 2026")
     scope = {**AF, "target_date_str": day}
     docs = list(db.bronze_schedules.find(scope, projection))
@@ -48,12 +50,15 @@ def checked_schedules(db, day, projection=None):
     return docs
 
 
+def _bronze_identities(schedules):
+    return [tuple(doc[field] for field in KEY) + (doc["_id"],) for doc in schedules]
+
+
 def read_verified_day(db, day):
     """Relier chaque mouvement Silver à sa source Bronze et compter les deux directions."""
     schedules = checked_schedules(db, day, {field: 1 for field in KEY})
-    expected = [tuple(doc[field] for field in KEY) + (doc["_id"],) for doc in schedules]
     movements = list(db[COLLECTION].find({**AF, "target_date_str": day}))
-    validate(movements, expected)
+    validate(movements, _bronze_identities(schedules))
     counts = dict(Counter(doc["direction"] for doc in schedules))
     return movements, counts
 
@@ -102,8 +107,7 @@ def persist_test(db, rows):
     if len(days) != 1:
         raise ValueError("Une journée Silver complète est requise")
     docs = checked_schedules(db, days.pop(), {field: 1 for field in KEY})
-    expected = [tuple(doc[field] for field in KEY) + (doc["_id"],) for doc in docs]
-    validate(rows, expected)
+    validate(rows, _bronze_identities(docs))
     collection = db[COLLECTION]
     collection.create_index([(key, 1) for key in KEY], unique=True)
     now = datetime.now(UTC)

@@ -98,39 +98,3 @@ def explore(dataset: Dataset, *, cutoff_utc, simulated_lag_minutes=None):
         ),
         "distribution": frame["minutes"].describe(percentiles=[0.1, 0.5, 0.9, 0.95]),
     }
-
-
-def plot_eda(report):
-    """Figure en mémoire, sans sauvegarde automatique. Matplotlib requis à cet appel."""
-    import matplotlib.pyplot as plt
-
-    fig, axes = plt.subplots(2, 2, figsize=(12, 8), constrained_layout=True)
-    colors = {"arrival": "#146B78", "departure": "#B95519"}
-    labels = {"arrival": "Arrivées", "departure": "Départs"}
-    for side, color in colors.items():
-        daily = report["by_day"]
-        daily = daily[daily["direction"] == side]
-        if daily.empty:
-            continue
-        hourly = report["by_hour"]
-        hourly = hourly[hourly["direction"] == side]
-        axes[0, 0].scatter(
-            pd.to_datetime(daily["target_date"]), daily["flights"], label=labels[side], color=color
-        )
-        axes[0, 1].scatter(hourly["scheduled_hour_utc"], 100 * hourly["delay_rate"], color=color)
-    axes[0, 0].set_title("Mouvements éligibles par jour observé")
-    axes[0, 0].tick_params(axis="x", labelrotation=35)
-    axes[0, 0].legend()
-    axes[0, 1].set(title="Retards par heure prévue (%)", xlabel="Heure UTC", ylim=(0, 100))
-    groups = report["by_direction"]
-    axes[1, 0].bar(
-        [labels[d] for d in groups["direction"]],
-        100 * groups["delay_rate"],
-        color=[colors[d] for d in groups["direction"]],
-    )
-    axes[1, 0].set(title="Retards strictement supérieurs à 15 min (%)", ylim=(0, 100))
-    missing = report["variables"]["missing_rate"].sort_values()
-    axes[1, 1].barh(missing.index, 100 * missing, color="#45617A")
-    axes[1, 1].set(title="Valeurs manquantes (%)", xlim=(0, 100))
-    fig.suptitle("CDG 2026 • Entraînement • " + report["overview"]["feature_version"])
-    return fig

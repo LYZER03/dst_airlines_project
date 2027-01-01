@@ -18,12 +18,10 @@ from airflow.timetables.trigger import CronTriggerTimetable
 def audit_lfpg():
     @task(task_id="check_lfpg", retries=0)
     def check():
-        from infra.airflow.opensky_runner import run
+        from infra.airflow.runners.collection import interval_end
+        from infra.airflow.runners.opensky_runner import run
 
-        end = get_current_context().get("data_interval_end")
-        if end is None:
-            raise ValueError("Intervalle Airflow obligatoire")
-        run(end)
+        run(interval_end(get_current_context()))
 
     check()
 

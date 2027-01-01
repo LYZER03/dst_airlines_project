@@ -6,6 +6,8 @@ import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+from shared.opensky_manifest import observation_ids
+
 
 def check_pair(db, root: Path, day: str, side: str) -> str:
     scope = dict(source="opensky", airport="LFPG", target_date_str=day, direction=side)
@@ -18,12 +20,11 @@ def check_pair(db, root: Path, day: str, side: str) -> str:
     if not manifests:
         return "manifeste_absent"
     item = manifests[0]
-    ids = item.get("observation_ids")
-    if not isinstance(ids, list) or not ids or not all(isinstance(uid, str) for uid in ids):
-        return "identites_invalides"
-    expected = set(ids)
-    if (len(expected) != len(ids) or len(ids) != item.get("unique_records")
-            or len(ids) != logs[0].get("stored_records")):
+    try:
+        expected = observation_ids(item)
+    except ValueError as error:
+        return str(error)
+    if len(expected) != logs[0].get("stored_records"):
         return "volume_incoherent"
     digest = item.get("file_sha256")
     if not digest or item.get("_id") != digest:

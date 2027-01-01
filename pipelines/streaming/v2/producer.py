@@ -3,9 +3,9 @@
 import argparse
 import os
 import sys
-from contextlib import closing
 from datetime import date
 
+from .broker import local_broker, topic_exists
 from .contracts import TOPIC, encode
 from .extract import extract_events
 
@@ -32,19 +32,17 @@ def parse_args(argv=None):
 
 
 def _broker():
-    port = os.getenv("DST_KAFKA_TEST_PORT", "")
-    if not port.isascii() or not port.isdecimal() or len(port) > 5 or not 1 <= int(port) <= 65535:
+    broker = local_broker()
+    if broker is None:
         raise ReplayError("Port Kafka de test requis")
-    return f"127.0.0.1:{int(port)}"
+    return broker
 
 
 def _producer(broker):
     from kafka import KafkaProducer
-    from kafka.admin import KafkaAdminClient
 
-    with closing(KafkaAdminClient(bootstrap_servers=[broker], request_timeout_ms=15000)) as admin:
-        if TOPIC not in admin.list_topics():
-            raise ReplayError("Topic de test absent")
+    if not topic_exists(broker):
+        raise ReplayError("Topic de test absent")
     return KafkaProducer(
         bootstrap_servers=[broker],
         client_id="dst-cdg-replay-v2",

@@ -4,6 +4,12 @@ Les six fichiers de [dags/](dags/) définissent sept DAG. Le fichier
 `dst_afklm.py` regroupe la collecte quotidienne et le rattrapage.
 Configurer la découverte Airflow sur `infra/airflow/dags/` uniquement.
 
+Pour changer un horaire, ouvrez le fichier du traitement dans [dags/](dags/).
+Pour vérifier la commande lancée, ouvrez [runners/](runners/).
+Les [guides par traitement](guides/) expliquent les réglages et les contrôles.
+Par exemple, pour Gold, suivez [le calendrier](dags/dst_gold.py),
+[le lanceur](runners/gold_runner.py) puis [le traitement](gold_job.py).
+
 Les sept DAG sont créés en pause, sans rattrapage automatique du calendrier
 ni nouvelle tentative de tâche. Chaque DAG accepte une exécution active.
 Cette limite ne sérialise pas les DAG différents. Une mise à jour du code ne
@@ -15,11 +21,11 @@ remet pas nécessairement en pause un DAG déjà enregistré.
 | --- | --- | --- | --- |
 | dst_afklm_daily | 02 h | J−1, arrivées et départs | DST_AFKLM_DAILY_MODE |
 | dst_afklm_backfill | 03 h | Du 25 juin 2026 à J−2, 8 jours maximum | DST_AFKLM_BACKFILL_MODE |
-| dst_weather_cdg | 04 h | [Météo](WEATHER.md), jusqu’à 12 jours en attente | DST_WEATHER_MODE |
-| dst_opensky_audit | 10 h | [Contrôle LFPG](OPENSKY.md) en lecture seule | DST_OPENSKY_AUDIT_MODE |
-| dst_silver_cdg | Manuel | [Bronze vers Silver](SILVER.md) et bilan P1 | DST_SILVER_MODE |
-| dst_gold_cdg | Manuel | [Silver vers Gold](GOLD.md) et contrôles P2 | DST_GOLD_MODE |
-| dst_ml_cdg | Manuel | [Diagnostic, entraînement et MLflow](ML.md) | DST_ML_MODE |
+| dst_weather_cdg | 04 h | [Météo](guides/WEATHER.md), jusqu’à 12 jours en attente | DST_WEATHER_MODE |
+| dst_opensky_audit | 10 h | [Contrôle LFPG](guides/OPENSKY.md) en lecture seule | DST_OPENSKY_AUDIT_MODE |
+| dst_silver_cdg | Manuel | [Bronze vers Silver](guides/SILVER.md) et bilan P1 | DST_SILVER_MODE |
+| dst_gold_cdg | Manuel | [Silver vers Gold](guides/GOLD.md) et contrôles P2 | DST_GOLD_MODE |
+| dst_ml_cdg | Manuel | [Diagnostic, entraînement et MLflow](guides/ML.md) | DST_ML_MODE |
 
 Les modes sont lus dans l’environnement du worker. Tous valent `simulate`
 par défaut. Une simulation réussie signifie seulement que la tâche a produit
@@ -54,7 +60,7 @@ la racine du dépôt. Les tests métier nécessitent un environnement de dévelo
 avec les dépendances de `requirements/dev.txt`. Ils utilisent des doublures.
 
 ```bash
-python -m pytest -q tests/test_airflow_*.py
+python -m pytest -q tests/airflow
 ```
 
 Pour tester séparément le chargement des DAG, utiliser un terminal vierge

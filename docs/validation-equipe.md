@@ -24,14 +24,14 @@ Lire la question, proposer une réponse, puis ouvrir le test lié. Un test met e
 
 | Rôle | Situation à expliquer | Contrôle à retrouver |
 |---|---|---|
-| Bronze | Les arrivées sont complètes. Le journal des départs indique encore `RUNNING`. Peut-on préparer la journée ? | [test_incomplete_af](../tests/test_silver_movements.py) |
-| OpenSky | Le téléchargement a réussi, mais le transfert a échoué. À la reprise, combien d’appels au fournisseur et de tentatives de transfert compte-t-on au total ? | [test_retry_transfer_without_api](../tests/test_opensky_sync.py) |
-| Silver | Deux mouvements ont échangé leurs identifiants Bronze. Les volumes sont identiques. Comment détecter l’erreur ? | [test_swapped_ids_with_unchanged_counts](../tests/test_silver_reference.py) |
-| Gold | On attend une ligne ML et on en trouve une. Pourtant le contrôle échoue. Quels mouvements faut-il comparer ? | [test_same_total_wrong_movements](../tests/test_gold_command.py) |
-| ML | On demande un entraînement mais le diagnostic signale un jeu d’apprentissage vide. Quelles étapes sont bloquées ? | [test_failed_diagnostic_blocks_training](../tests/test_ml_v2_pipeline.py) |
-| API et interface | Un vol est prévu le 1er juillet à 00 h 15 en UTC+2. Quelle est l’heure UTC de la décision à H−60 ? Quel mois le modèle reçoit-il ? | [test_gold_contract_midnight](../tests/test_api_v2_schemas.py) |
-| Airflow | Le traitement Gold se termine sans produire de lignes. Quel mode vérifier avant de conclure à une panne ? | [test_default](../tests/test_airflow_gold.py) |
-| Kafka | Un événement identique revient avec le même identifiant d’archive. Combien de lignes sont ajoutées au deuxième passage ? | [test_insert_and_duplicate](../tests/test_streaming_v2_storage.py) |
+| Bronze | Les arrivées sont complètes. Le journal des départs indique encore `RUNNING`. Peut-on préparer la journée ? | [test_incomplete_af](../tests/silver/test_silver_movements.py) |
+| OpenSky | Le téléchargement a réussi, mais le transfert a échoué. À la reprise, combien d’appels au fournisseur et de tentatives de transfert compte-t-on au total ? | [test_retry_transfer_without_api](../tests/bronze/test_opensky_sync.py) |
+| Silver | Deux mouvements ont échangé leurs identifiants Bronze. Les volumes sont identiques. Comment détecter l’erreur ? | [test_swapped_ids_with_unchanged_counts](../tests/silver/test_silver_reference.py) |
+| Gold | On attend une ligne ML et on en trouve une. Pourtant le contrôle échoue. Quels mouvements faut-il comparer ? | [test_same_total_wrong_movements](../tests/gold/test_gold_command.py) |
+| ML | On demande un entraînement mais le diagnostic signale un jeu d’apprentissage vide. Quelles étapes sont bloquées ? | [test_failed_diagnostic_blocks_training](../tests/ml/test_ml_v2_pipeline.py) |
+| API et interface | Un vol est prévu le 1er juillet à 00 h 15 en UTC+2. Quelle est l’heure UTC de la décision à H−60 ? Quel mois le modèle reçoit-il ? | [test_gold_contract_midnight](../tests/api/test_api_v2_schemas.py) |
+| Airflow | Le traitement Gold se termine sans produire de lignes. Quel mode vérifier avant de conclure à une panne ? | [test_default](../tests/airflow/test_airflow_gold.py) |
+| Kafka | Un événement identique revient avec le même identifiant d’archive. Combien de lignes sont ajoutées au deuxième passage ? | [test_insert_and_duplicate](../tests/kafka/test_streaming_v2_storage.py) |
 
 ### Exécuter le contrôle
 
@@ -55,14 +55,14 @@ Aux sessions suivantes, seule la dernière ligne est nécessaire. Si PowerShell 
 Copier uniquement la ligne de son rôle. Les commandes suivent l’ordre du tableau. Elles utilisent des données fictives et des services simulés. Les tests OpenSky utilisent un répertoire temporaire.
 
 ```sh
-python -m pytest -q tests/test_silver_movements.py::test_incomplete_af
-python -m pytest -q tests/test_opensky_sync.py::test_retry_transfer_without_api
-python -m pytest -q tests/test_silver_reference.py::test_swapped_ids_with_unchanged_counts
-python -m pytest -q tests/test_gold_command.py::test_same_total_wrong_movements
-python -m pytest -q tests/test_ml_v2_pipeline.py::test_failed_diagnostic_blocks_training
-python -m pytest -q tests/test_api_v2_schemas.py::test_gold_contract_midnight
-python -m pytest -q tests/test_airflow_gold.py::test_default
-python -m pytest -q tests/test_streaming_v2_storage.py::test_insert_and_duplicate
+python -m pytest -q tests/silver/test_silver_movements.py::test_incomplete_af
+python -m pytest -q tests/bronze/test_opensky_sync.py::test_retry_transfer_without_api
+python -m pytest -q tests/silver/test_silver_reference.py::test_swapped_ids_with_unchanged_counts
+python -m pytest -q tests/gold/test_gold_command.py::test_same_total_wrong_movements
+python -m pytest -q tests/ml/test_ml_v2_pipeline.py::test_failed_diagnostic_blocks_training
+python -m pytest -q tests/api/test_api_v2_schemas.py::test_gold_contract_midnight
+python -m pytest -q tests/airflow/test_airflow_gold.py::test_default
+python -m pytest -q tests/kafka/test_streaming_v2_storage.py::test_insert_and_duplicate
 ```
 
 Attendu pour Bronze, `4 passed` car quatre anomalies sont simulées. Les autres commandes doivent chacune afficher `1 passed`.
@@ -84,7 +84,7 @@ Si un module manque, noter son nom et vérifier l’environnement actif avec `py
 | Gold | Le [bilan](../scripts/gold.py) relie les tables par `movement_id`. Le mouvement 1 est éligible mais absent du ML. Le mouvement 2 est exclu mais présent. |
 | ML | [run](../ml/v2/train_model.py) s’arrête avant la sélection et l’évaluation finale. Vérifier les dates et les effectifs du diagnostic avant toute relance. |
 | API et interface | Le départ ou l’arrivée prévue correspond au 30 juin à 22 h 15 UTC. La décision a lieu à 21 h 15 UTC. Le [contrat V2](../shared/api_v2.py) fournit au modèle le mois 6 de l’horaire prévu en UTC. |
-| Airflow | Le [mode par défaut](../infra/airflow/GOLD.md) est `simulate`. Le plan est journalisé sans démarrer le traitement de chargement. |
+| Airflow | Le [mode par défaut](../infra/airflow/guides/GOLD.md) est `simulate`. Le plan est journalisé sans démarrer le traitement de chargement. |
 | Kafka | [Le stockage V2](../pipelines/streaming/v2/storage.py) compare la clé de l’événement et l’archive. Zéro ajout si le contenu est identique. Un contenu différent déclenche un conflit. |
 
 </details>

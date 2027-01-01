@@ -5,7 +5,7 @@ Suivez une arrivée à Paris-CDG. Les deux premières sections se lisent sans in
 
 ## 1. Suivre une arrivée
 
-Un **mouvement** est une arrivée ou un départ. Le [cas fictif AF756](../tests/test_silver_movements.py)
+Un **mouvement** est une arrivée ou un départ. Le [cas fictif AF756](../tests/silver/test_silver_movements.py)
 arrive à 08 h 33 au lieu de 07 h 10. Les deux heures sont dans le même fuseau.
 
 | Étape | Que devient AF756 ? | Où regarder ? |
@@ -33,11 +33,11 @@ Le seuil est **strictement supérieur à 15 minutes**. La classe 0 indique un re
 | Les indicateurs | [Agrégations Gold](../pipelines/batch/gold/aggregations.py) | Vérifier que le taux de retard journalier utilise les mouvements éligibles comme dénominateur. |
 | Le modèle | [Guide ML](../ml/README.md) et [lecture des données](../ml/v2/extract.py) | Relever la période, la version des variables et l’horizon dans les résultats de l’expérience MLflow. Comparer les modèles à périmètre identique. |
 | L’API ou l’interface | [Client web](../apps/web/lib/api.ts) et [routes V2](../services/prediction/v2/routes.py) | Suivre `GET /v2/model/info` puis `POST /v2/predict`. En cas de 422, comparer l’écart entre décision et horaire prévu à `horizon_minutes`. |
-| Airflow | [Modes du traitement Gold](../infra/airflow/GOLD.md) | Identifier le mode dans le journal. En mode `simulate`, aucune ligne Gold n’est chargée. |
-| Kafka | [Test de rejeu](../tests/test_streaming_v2_storage.py) | Lire `test_insert_and_duplicate`. Le second passage du même événement doit être reconnu comme doublon. |
+| Airflow | [Modes du traitement Gold](../infra/airflow/guides/GOLD.md) | Identifier le mode dans le journal. En mode `simulate`, aucune ligne Gold n’est chargée. |
+| Kafka | [Test de rejeu](../tests/kafka/test_streaming_v2_storage.py) | Lire `test_insert_and_duplicate`. Le second passage du même événement doit être reconnu comme doublon. |
 
 **Choisir la version.** Pour cet exercice, suivre **V2, CDG 2026**. La [carte](../apps/web/README.md) simule des vols. La page `/historique` consulte Gold via les [API V2](../apps/web/API.md).
-Pour 2026, ouvrir les dossiers [silver/](../pipelines/batch/silver/) et [gold/](../pipelines/batch/gold/). Le [pipeline historique 2025](../pipelines/batch/legacy_2025/README.md) estime le retard différemment. Ses anciennes commandes restent actives et remplacent des données.
+Pour 2026, ouvrir les dossiers [silver/](../pipelines/batch/silver/) et [gold/](../pipelines/batch/gold/). Le [pipeline historique 2025](../pipelines/batch/legacy_2025/README.md) estime le retard différemment. Les commandes 2025 et leurs raccourcis exigent une confirmation avant de remplacer les données. Pour choisir un modèle, consulter le [guide des versions ML](../ml/README.md).
 La [V3 rétrospective](../services/prediction/v3/README.md) utilise un lot distinct. Elle reste hors de cet exercice.
 
 ## 3. Vérifier une règle sans accéder aux bases
@@ -45,12 +45,12 @@ La [V3 rétrospective](../services/prediction/v3/README.md) utilise un lot disti
 Depuis la racine du dépôt, avec Python 3.11 ou 3.12 et `pytest` installé, lancer les tests Gold sur données fictives. Cet exercice ne demande ni Docker, ni clé API, ni fichier de configuration.
 
 ```sh
-python -m pytest -q tests/test_gold_features.py
+python -m pytest -q tests/gold/test_gold_features.py
 ```
 
-Les dix tests doivent réussir (`10 passed`). Ouvrir [test_history_and_threshold](../tests/test_gold_features.py) et retrouver les deux cas limites. Le mouvement `a` a 15 minutes de retard et vaut 0. Le mouvement `b` a 16 minutes de retard et vaut 1.
+Les dix tests doivent réussir (`10 passed`). Ouvrir [test_history_and_threshold](../tests/gold/test_gold_features.py) et retrouver les deux cas limites. Le mouvement `a` a 15 minutes de retard et vaut 0. Le mouvement `b` a 16 minutes de retard et vaut 1.
 
-Si Python ne trouve pas `pytest`, vérifier l’environnement actif et les [dépendances de développement](../requirements/dev.txt). Sans environnement Python, lire les exemples du [test Silver](../tests/test_silver_movements.py) et comparer les résultats au tableau de la section 1.
+Si Python ne trouve pas `pytest`, vérifier l’environnement actif et les [dépendances de développement](../requirements/dev.txt). Sans environnement Python, lire les exemples du [test Silver](../tests/silver/test_silver_movements.py) et comparer les résultats au tableau de la section 1.
 
 ## 4. Consulter Gold sans écrire de SQL
 
@@ -129,7 +129,7 @@ Pour remonter à la source, chercher `bronze_id` dans `silver_movements`, puis l
 L’[export de référence Silver](../pipelines/batch/silver/export_reference.py) et la [publication Gold](../pipelines/batch/gold/publish_2026.py) utilisent le même contrôle quotidien, [`read_verified_day`](../pipelines/batch/silver/transform_silver.py).
 
 1. Si le message mentionne le journal AF-KLM, comparer le nombre de documents Bronze au champ `stored_records` du journal `SUCCESS` pour la date et le sens concernés.
-2. Si les volumes concordent mais que les identités diffèrent, vérifier le lien entre `bronze_id` et `_id`. Deux identifiants inversés suffisent à bloquer le traitement. Le [test avec identifiants inversés](../tests/test_silver_reference.py) reproduit ce cas sans base réelle.
+2. Si les volumes concordent mais que les identités diffèrent, vérifier le lien entre `bronze_id` et `_id`. Deux identifiants inversés suffisent à bloquer le traitement. Le [test avec identifiants inversés](../tests/silver/test_silver_reference.py) reproduit ce cas sans base réelle.
 
 Une exclusion du ML est différente. Le mouvement est bien présent dans Silver et son motif reste consultable dans Gold.
 
@@ -138,7 +138,7 @@ Une exclusion du ML est différente. Le mouvement est bien présent dans Silver 
 | Action | Exemple | Effet |
 |---|---|---|
 | Lecture | Les deux requêtes `SELECT` ci-dessus | Consulte les données existantes. |
-| Simulation | [Airflow Gold](../infra/airflow/GOLD.md) en mode `simulate` | Affiche le plan sans lire les données métier. |
+| Simulation | [Airflow Gold](../infra/airflow/guides/GOLD.md) en mode `simulate` | Affiche le plan sans lire les données métier. |
 | Écriture locale | [Export Silver](../pipelines/batch/silver/export_reference.py) avec `--output` | Crée un fichier de contrôle. |
 | Écriture en base | [Construction Gold](../pipelines/batch/gold/build_gold.py) avec `--execute-test` | Charge la base de test et peut remplacer des variables existantes. |
 

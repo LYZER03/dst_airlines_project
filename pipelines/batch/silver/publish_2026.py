@@ -11,11 +11,10 @@ from bson import BSON
 from pymongo import MongoClient
 
 from .flights import KEY
-from .transform_silver import AF, COLLECTION, prepare
+from .transform_silver import AF, COLLECTION, SCOPE, prepare
 
 HOST = ("127.0.0.1", 27017)
 DATABASE = "dst_airlines"
-SCOPE = {**AF, "target_date_str": {"$gte": "2026-01-01", "$lt": "2027-01-01"}}
 
 
 def fingerprint(rows):

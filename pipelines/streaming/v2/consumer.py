@@ -6,6 +6,7 @@ import re
 import sys
 from contextlib import closing
 
+from .broker import local_broker, topic_exists
 from .contracts import TOPIC, decode
 from .prediction_client import PredictionClient
 from .storage import open_store
@@ -19,22 +20,20 @@ def _settings():
         or os.getenv("DST_STREAMING_WRITE_ENABLED") != "1"
     ):
         raise ValueError("Lecture Kafka et écriture PostgreSQL à activer explicitement")
-    port = os.getenv("DST_KAFKA_TEST_PORT", "")
-    if not port.isascii() or not port.isdecimal() or len(port) > 5 or not 1 <= int(port) <= 65535:
+    broker = local_broker()
+    if broker is None:
         raise ValueError("Port Kafka de test invalide")
     archive = os.getenv("DST_STREAMING_ARCHIVE_ID", "")
     if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z_[0-9a-f]{32}", archive):
         raise ValueError("Archive P3 invalide")
-    return f"127.0.0.1:{int(port)}", "dst-cdg-replay-v2-" + archive
+    return broker, "dst-cdg-replay-v2-" + archive
 
 
 def _consumer(broker, group):
     from kafka import KafkaConsumer
-    from kafka.admin import KafkaAdminClient
 
-    with closing(KafkaAdminClient(bootstrap_servers=[broker], request_timeout_ms=15000)) as admin:
-        if TOPIC not in admin.list_topics():
-            raise RuntimeError("Topic de test absent")
+    if not topic_exists(broker):
+        raise RuntimeError("Topic de test absent")
     return KafkaConsumer(
         TOPIC,
         bootstrap_servers=[broker],
@@ -49,6 +48,26 @@ def _consumer(broker, group):
     )
 
 
+def _single_record(batch):
+    records = [
+        (topic_partition, record) for topic_partition, rows in batch.items() for record in rows
+    ]
+    if not records:
+        return None
+    if len(records) != 1:
+        raise RuntimeError("Un seul message attendu par lecture")
+    topic_partition, record = records[0]
+    if (
+        topic_partition.topic != TOPIC
+        or record.topic != TOPIC
+        or topic_partition.partition != 0
+        or record.partition != topic_partition.partition
+        or record.offset < 0
+    ):
+        raise ValueError("Origine Kafka inattendue")
+    return topic_partition, record
+
+
 def consume(consumer, client, store, *, limit, idle_seconds):
     try:
         from kafka import OffsetAndMetadata
@@ -58,20 +77,10 @@ def consume(consumer, client, store, *, limit, idle_seconds):
     inserted = duplicates = 0
     while inserted + duplicates < limit:
         batch = consumer.poll(timeout_ms=idle_seconds * 1000, max_records=1)
-        records = [(tp, record) for tp, rows in batch.items() for record in rows]
-        if not records:
+        message = _single_record(batch)
+        if message is None:
             break
-        if len(records) != 1:
-            raise RuntimeError("Un seul message attendu par lecture")
-        tp, record = records[0]
-        if (
-            tp.topic != TOPIC
-            or record.topic != TOPIC
-            or tp.partition != 0
-            or record.partition != tp.partition
-            or record.offset < 0
-        ):
-            raise ValueError("Origine Kafka inattendue")
+        topic_partition, record = message
         stage = "décodage"
         try:
             next_offset = OffsetAndMetadata(record.offset + 1, "", -1)
@@ -83,10 +92,10 @@ def consume(consumer, client, store, *, limit, idle_seconds):
             if type(saved) is not bool:
                 raise RuntimeError("Écriture PostgreSQL non confirmée")
             stage = "confirmation Kafka"
-            consumer.commit(offsets={tp: next_offset})
+            consumer.commit(offsets={topic_partition: next_offset})
         except Exception:
             print(
-                f"Échec {stage} | partition={tp.partition} | offset={record.offset} "
+                f"Échec {stage} | partition={topic_partition.partition} | offset={record.offset} "
                 f"| confirmations précédentes={inserted + duplicates}",
                 file=sys.stderr,
             )

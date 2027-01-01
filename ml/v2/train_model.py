@@ -68,64 +68,65 @@ def parse_args(argv=None):
     return args
 
 
-def run(argv=None):
-    args = parse_args(argv)
-    lag = args.simulated_lag_minutes
-    plan = {
+def _training_plan(args):
+    return {
         "horizon_minutes": args.horizon_minutes,
         "validation_start": args.validation_start.isoformat(),
         "test_start": args.test_start.isoformat(),
-        "simulated_lag_minutes": lag,
+        "simulated_lag_minutes": args.simulated_lag_minutes,
         "folds": args.folds,
         "iterations": 0 if args.fixed_pair else args.iterations,
         "fixed_pair": args.fixed_pair,
         "include_xgboost": not args.without_xgboost,
         "seed": SEED,
     }
+
+
+def run(argv=None):
+    """Vérifier le plan, diagnostiquer les données, puis entraîner sur demande."""
+    args = parse_args(argv)
+    plan = _training_plan(args)
     if not (args.train or args.diagnose):
         return {"mode": "plan", "configuration": plan}
 
+    lag = args.simulated_lag_minutes
     with closing(_connect_test()) as connection:
         data = extract_dataset(
             connection,
             horizon_minutes=args.horizon_minutes,
             allow_simulated_history=lag is not None,
         )
-    checks = diagnose(
-        data,
-        validation_start=args.validation_start,
-        test_start=args.test_start,
-        n_splits=args.folds,
-        simulated_lag_minutes=lag,
-    )
+    periods = {
+        "validation_start": args.validation_start,
+        "test_start": args.test_start,
+        "simulated_lag_minutes": lag,
+    }
+    checks = diagnose(data, n_splits=args.folds, **periods)
     if args.diagnose:
         return {"mode": "diagnostic", "configuration": plan, "checks": checks}
     if not checks["ready"]:
         raise ValueError("Diagnostic bloquant : " + json.dumps(checks, ensure_ascii=False))
-    split = split_dataset(
-        data,
-        validation_start=args.validation_start,
-        test_start=args.test_start,
-        simulated_lag_minutes=lag,
-    )
+    split = split_dataset(data, **periods)
     eda = explore(data, cutoff_utc=args.validation_start, simulated_lag_minutes=lag)
-    # P3.6 construit et ajuste les candidats de P3.5 dans chaque pli.
-    # Ne pas appeler fit_candidates séparément.
+    # La sélection entraîne les modèles sur train et les compare sur validation.
     selection = tune_and_select(
         split,
         n_splits=args.folds,
         iterations=args.iterations,
         fixed_pair=args.fixed_pair,
-        include_xgboost=not args.without_xgboost,
+        include_xgboost=plan["include_xgboost"],
         seed=SEED,
         simulated_lag_minutes=lag,
     )
     importance = explain_validation(selection, split, seed=SEED)
-    report = {
-        "mode": "validation",
+    context = {
         "checks": checks,
         "configuration": plan,
         "eda_train": eda["overview"],
+    }
+    report = {
+        "mode": "validation",
+        **context,
         "train_size": len(split.train.X),
         "validation_size": len(split.validation.X),
         "excluded_train": split.excluded_train,
@@ -139,9 +140,7 @@ def run(argv=None):
         return report
 
     evaluation = evaluate_final(selection, split)
-    evaluation["configuration"] = plan
-    evaluation["checks"] = checks
-    evaluation["eda_train"] = eda["overview"]
+    evaluation.update(context)
     archive = save_run(
         selection, split, evaluation, importance, output_dir=args.output_dir, tracking=args.mlflow
     )

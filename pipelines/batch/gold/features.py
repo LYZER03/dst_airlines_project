@@ -7,7 +7,6 @@ Les horaires et trajets Silver sont des valeurs finales, sans historique des
 révisions. Il reste à vérifier leur disponibilité avant un usage opérationnel.
 """
 
-from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from math import isfinite
 
@@ -39,26 +38,8 @@ def _route(row):
     return row["direction"], origin, destination
 
 
-def build_features(movements, *, horizon_minutes, history_cutoff_utc=None, simulated_lag_minutes=None):
-    """Calcul cumulatif par trajet orienté, sans horizon implicite.
-
-    Par défaut, attendre l'événement et le traitement Silver. Pour une étude
-    rétrospective, simulated_lag_minutes remplace la date de traitement par
-    une hypothèse explicite de délai après l'événement, jamais par un résultat futur.
-    Les compteurs décrivent seulement les journées présentes dans le lot.
-    Ce calcul simule un historique évolutif. Pour le figer à une date de
-    coupure, renseigner history_cutoff_utc.
-    """
-    if type(horizon_minutes) is not int or horizon_minutes < 0:
-        raise ValueError("Horizon entier positif ou nul requis")
-    horizon = timedelta(minutes=horizon_minutes)
-    cutoff = _utc(history_cutoff_utc) if history_cutoff_utc is not None else None
-    mode = cutoff.isoformat() if cutoff is not None else 'rolling'
-    lag = simulated_lag_minutes
-    if lag is not None:
-        if type(lag) is not int or lag < 0:
-            raise ValueError("Délai simulé invalide")
-        mode += f"-simlag{lag}"
+def _timeline(movements, horizon, cutoff, lag):
+    """Trier séparément les décisions à prendre et les résultats disponibles."""
     decisions = []
     events = []
     seen = set()
@@ -83,19 +64,45 @@ def build_features(movements, *, horizon_minutes, history_cutoff_utc=None, simul
             # La borne prévue empêche aussi qu'un vol très en avance
             # contribue à sa propre prédiction, même à horizon zéro.
             events.append((available, uid, route, delay))
-
+    decisions.sort()
     events.sort()
-    totals = defaultdict(lambda: [0, 0.0, 0])
+    return decisions, events
+
+
+def build_features(movements, *, horizon_minutes, history_cutoff_utc=None, simulated_lag_minutes=None):
+    """Calcul cumulatif par trajet orienté, sans horizon implicite.
+
+    Par défaut, attendre l'événement et le traitement Silver. Pour une étude
+    rétrospective, simulated_lag_minutes remplace la date de traitement par
+    une hypothèse explicite de délai après l'événement, jamais par un résultat futur.
+    Les compteurs décrivent seulement les journées présentes dans le lot.
+    Ce calcul simule un historique évolutif. Pour le figer à une date de
+    coupure, renseigner history_cutoff_utc.
+    """
+    if type(horizon_minutes) is not int or horizon_minutes < 0:
+        raise ValueError("Horizon entier positif ou nul requis")
+    horizon = timedelta(minutes=horizon_minutes)
+    cutoff = _utc(history_cutoff_utc) if history_cutoff_utc is not None else None
+    mode = cutoff.isoformat() if cutoff is not None else 'rolling'
+    lag = simulated_lag_minutes
+    if lag is not None:
+        if type(lag) is not int or lag < 0:
+            raise ValueError("Délai simulé invalide")
+        mode += f"-simlag{lag}"
+
+    decisions, events = _timeline(movements, horizon, cutoff, lag)
+    version = f"2026.1-h{horizon_minutes}-{mode}"
+    totals = {}
     result = {}
     cursor = 0
-    for decision, uid, planned, route, row in sorted(decisions):
+    for decision, uid, planned, route, row in decisions:
+        # Un résultat disponible à l’instant de la décision est encore exclu.
         while cursor < len(events) and events[cursor][0] < decision:
             _, _, past_route, past_delay = events[cursor]
-            stats = totals[past_route]
-            stats[0] += 1
-            stats[1] += past_delay
-            stats[2] += int(past_delay > 15)
+            count, total, delayed = totals.get(past_route, (0, 0.0, 0))
+            totals[past_route] = count + 1, total + past_delay, delayed + int(past_delay > 15)
             cursor += 1
+
         count, total, delayed = totals.get(route, (0, 0.0, 0))
         result[uid] = {
             "decision_utc": decision,
@@ -107,6 +114,6 @@ def build_features(movements, *, horizon_minutes, history_cutoff_utc=None, simul
             "prior_route_avg_delay_minutes": total / count if count else None,
             "prior_route_delay_rate": delayed / count if count else None,
             "is_delayed": int(row["delay_minutes"] > 15),
-            "feature_version": f"2026.1-h{horizon_minutes}-{mode}",
+            "feature_version": version,
         }
     return result

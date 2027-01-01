@@ -10,11 +10,15 @@ En 2026, [Silver](../silver/flights.py) calcule l’écart entre l’heure réel
 
 ## Rejouer 2025 sur une copie isolée
 
-**Ces commandes écrivent dès leur lancement.** Le nom du dossier ne limite ni les dates lues ni la base ciblée. Vérifier les destinations MongoDB et PostgreSQL dans la [configuration](../../../shared/config.py) avant toute exécution. Ne pas utiliser les bases partagées de l’équipe.
+**Sans confirmation, le traitement s’arrête avant toute connexion avec le code 2.** Pour consulter les options sans écrire, lancer `python -m pipelines.batch.legacy_2025.transform_silver --help` ou `python -m pipelines.batch.legacy_2025.build_gold --help`.
+
+Avant de confirmer, vérifier les destinations MongoDB et PostgreSQL dans la [configuration](../../../shared/config.py). Le nom 2025 ne filtre aucune date. La confirmation vérifie le nom de la collection ou de la table, sans vérifier que la base est une copie. Ne jamais viser une base partagée.
 
 | Ordre | Commande depuis la racine du dépôt | Effet |
 |---|---|---|
-| 1 | `python -m pipelines.batch.legacy_2025.transform_silver` | Lit `bronze_flights` et `bronze_weather`, vide `silver_flights` puis insère les lignes retenues. |
-| 2 | `python -m pipelines.batch.legacy_2025.build_gold` | Lit `silver_flights` et remplace la table PostgreSQL `gold_ml_features` si la source contient des lignes. |
+| 1 | `python -m pipelines.batch.legacy_2025.transform_silver --confirm-replace silver_flights` | Lit `bronze_flights` et `bronze_weather`, prépare un lot temporaire puis remplace `silver_flights` après contrôle du volume. |
+| 2 | `python -m pipelines.batch.legacy_2025.build_gold --confirm-replace gold_ml_features` | Lit `silver_flights` et remplace la table PostgreSQL `gold_ml_features` si la source contient des lignes. |
 
-Les anciennes commandes `pipelines.batch.transform_silver` et `pipelines.batch.build_gold` appellent ces mêmes traitements. Leur avertissement ne suspend pas l’exécution.
+Silver refuse un lot vide ou incomplet et conserve la collection existante. Si celle-ci comporte des options ou des index personnalisés, le remplacement est bloqué. La copie de test doit pouvoir contenir les deux lots pendant la préparation.
+
+Les anciennes commandes `pipelines.batch.transform_silver` et `pipelines.batch.build_gold` appellent ces mêmes traitements. La même confirmation est obligatoire. Si un script externe les appelle sans cette option, il s’arrêtera aussi.

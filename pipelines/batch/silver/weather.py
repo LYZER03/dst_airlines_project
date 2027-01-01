@@ -47,15 +47,18 @@ def index_weather(documents):
 
 
 def attach_weather(row, days):
-    dt = row["scheduled_utc"]
-    hours = days.get(dt.date().isoformat()) if dt else None
+    scheduled = row["scheduled_utc"]
+    hours = days.get(scheduled.date().isoformat()) if scheduled else None
     if hours is None:
         row["weather"] = dict.fromkeys(UNITS)
         row["weather_missing"] = list(UNITS)
-        row["weather_status"] = "missing" if dt else "no_schedule"
+        row["weather_status"] = "missing" if scheduled else "no_schedule"
         return
-    weather = hours[dt.hour].copy()
+
+    weather = hours[scheduled.hour].copy()
+    missing = [name for name in UNITS if weather[name] is None]
+    # La visibilité est facultative dans les archives Open-Meteo.
+    missing_required = set(missing) - {"visibility"}
     row["weather"] = weather
-    missing = [key for key in UNITS if weather[key] is None]
-    row["weather_status"] = "partial" if set(missing) - {"visibility"} else "complete"
     row["weather_missing"] = missing
+    row["weather_status"] = "partial" if missing_required else "complete"

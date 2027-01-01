@@ -7,7 +7,7 @@ Une journée d'archives UTC par exécution. Le profil archive_v2 inclut cloud_co
 Depuis la racine, dans un environnement Python 3.11 ou 3.12 avec requirements/dev.txt installé.
 
 ```bash
-python -m pytest -q tests/test_weather_pipeline.py
+python -m pytest -q tests/bronze/test_weather_pipeline.py
 python -m pipelines.batch.ingestion_weather --date 2026-06-26
 ```
 

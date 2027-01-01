@@ -4,7 +4,7 @@ import json
 
 from pymongo import MongoClient
 
-from infra.airflow.gold_runner import settings
+from infra.airflow.runners.gold_runner import settings
 from pipelines.batch.gold.build_gold import build_gold, read_reference
 from pipelines.batch.silver.export_reference import build_reference
 

@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI, HTTPException
 
-from ml.inference import feature_row, load_classifier, predict
+from ml.v1.inference import feature_row, load_classifier, predict
 from services.prediction.schemas import FlightData
 from services.prediction.v2.routes import router as prediction_v2
 
