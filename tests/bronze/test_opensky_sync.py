@@ -118,6 +118,66 @@ def test_budget(offline, monkeypatch):
     assert not pc.reserve(path, "c")
 
 
+def test_local_budget_is_not_an_error(offline, monkeypatch, caplog):
+    monkeypatch.setattr(pc, "reserve", lambda *args: False)
+    caplog.set_level("INFO")
+    assert pc.sync([TASK], offline, True) == 0
+    assert "différés=1 erreurs=0" in caplog.text
+    pc.fetch_day.assert_not_called()
+    pc.transfer.assert_not_called()
+
+
+def test_partial_summary(offline, caplog):
+    pc.transfer.return_value = True
+    caplog.set_level("INFO")
+    assert pc.sync([TASK], offline, True) == 0
+    assert "confirmés=0 partiels=1 différés=0 erreurs=0" in caplog.text
+
+
+def test_partial_replay(offline, monkeypatch, capsys):
+    import mongomock
+    from infra.airflow.opensky_audit import check_pair
+    from pipelines.batch.bronze import ingestion_tracker
+    from pipelines.batch.silver.opensky import read_observations
+
+    db = mongomock.MongoClient().dst
+    monkeypatch.setattr(ingestion_tracker, "get_mongo_db", lambda: db)
+    db.bronze_schedules.insert_one(dict(server.AF, target_date_str=DAY))
+    data = document()
+    data["raw_data"].append(dict(data["raw_data"][0], firstSeen=None))
+    payload = json.dumps(data).encode()
+    digest = hashlib.sha256(payload).hexdigest()
+    for _ in range(2):
+        (offline / ("." + NAME + ".part")).write_bytes(payload)
+        server.receive(db, NAME, digest)
+        assert (offline / "processed" / NAME).read_bytes() == payload
+        assert "PARTIAL=1" in capsys.readouterr().out
+    assert db.bronze_opensky.count_documents({}) == 1
+    assert db.opensky_imports.find_one({"_id": digest})["quarantine"] == [
+        {"index": 1, "missing": ["firstSeen"]}
+    ]
+    log = db.ingestion_logs.find_one()
+    assert log["status"] == "PARTIAL" and log["attempts"] == 1
+    assert (log["extracted_records"], log["stored_records"], log["rejected_records"]) == (2, 1, 1)
+    pair = DAY, "arrival"
+    assert not server.plan(db, NOW, pair)
+    assert read_observations(db, [pair]) == ([], {pair: "incomplete"})
+    assert check_pair(db, offline, *pair) == "import_partiel"
+    db.bronze_opensky.delete_many({})
+    assert server.plan(db, NOW, pair) == [[*pair, "repair"]]
+    (offline / ("." + NAME + ".part")).write_bytes(payload)
+    server.receive(db, NAME, digest)
+    assert not server.plan(db, NOW, pair)
+
+
+def test_no_usable_observations():
+    data = document()
+    data["raw_data"][0]["firstSeen"] = None
+    payload = json.dumps(data).encode()
+    with pytest.raises(ValueError, match="Aucune observation"):
+        server.accept(None, NAME, hashlib.sha256(payload).hexdigest(), payload, NOW)
+
+
 def test_checksum_outside_and_duplicate(offline):
     data = document()
     with pytest.raises(ValueError):
@@ -184,7 +244,7 @@ def test_transfer_protocol(tmp_path, monkeypatch):
     ssh = Mock(return_value=f"OK {NAME} 1")
     monkeypatch.setattr(pc.subprocess, "run", scp)
     monkeypatch.setattr(pc.subprocess, "check_output", ssh)
-    pc.transfer(path)
+    assert pc.transfer(path) is False
     assert scp.call_args.args[0][-1].endswith(f"/.{NAME}.part")
     command = ssh.call_args.args[0]
     assert "BatchMode=yes" in command
@@ -193,6 +253,23 @@ def test_transfer_protocol(tmp_path, monkeypatch):
     assert command[-1].endswith(f"--receive {NAME} {digest}")
     pc.ssh()
     assert "DST_PRODUCTION_ENABLED=0" in ssh.call_args.args[0][-1]
+    ssh.return_value = f"OK {NAME} 715 PARTIAL=1"
+    assert pc.transfer(path) is True
+    ssh.return_value = f"OK {NAME} 715 PARTIAL=0"
+    with pytest.raises(RuntimeError, match="Réception non confirmée"):
+        pc.transfer(path)
+
+
+@pytest.mark.parametrize("index", [-1, 2, True, "1"])
+def test_invalid_quarantine_index(index):
+    manifest = dict(
+        observation_ids=["a"],
+        records=2,
+        unique_records=1,
+        quarantine=[{"index": index, "missing": ["firstSeen"]}],
+    )
+    log = dict(status="PARTIAL", stored_records=1, rejected_records=1)
+    assert server.state(log, [manifest], {"a"}, NOW) == "conflict"
 
 
 def test_multiple_exports(offline):

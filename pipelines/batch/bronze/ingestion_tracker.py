@@ -49,7 +49,7 @@ class IngestionTracker:
 
         restartable = ["FAILED", "PENDING", "QUOTA_EXCEEDED"]
         if force:
-            restartable.extend(["SUCCESS", "NO_DATA", "OUT_OF_RANGE"])
+            restartable.extend(["SUCCESS", "PARTIAL", "NO_DATA", "OUT_OF_RANGE"])
 
         # Même en mode forcé, un verrou actif empêche la reprise.
         query = {
@@ -71,6 +71,7 @@ class IngestionTracker:
             "inserted_records": 0,
             "modified_records": 0,
             "stored_records": 0,
+            "rejected_records": 0,
         }
         try:
             self.collection.update_one(
@@ -109,6 +110,14 @@ class IngestionTracker:
                 "stored_records": stored,
             },
         )
+
+    def partial(self, run_id: str, stored: int, inserted: int, rejected: int):
+        self._finish(run_id, "PARTIAL", {
+            "extracted_records": stored + rejected,
+            "inserted_records": inserted,
+            "stored_records": stored,
+            "rejected_records": rejected,
+        })
 
     def fail(self, run_id: str, error: Exception):
         """Enregistre le statut selon la nature de l'erreur."""

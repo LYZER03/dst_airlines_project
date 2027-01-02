@@ -39,12 +39,16 @@ def validate(path, day, content):
     if not isinstance(rows, list) or not rows:
         raise ValueError("Liste de vols vide ou absente")
     unique = {}
+    quarantine = []
+    rejected_ids = set()
     outside = 0
     for i, row in enumerate(rows):
         if not isinstance(row, dict) or row.get(FIELDS[direction]) != AIRPORT:
             raise ValueError(f"Vol {i} : aéroport incohérent")
         first, last = row.get("firstSeen"), row.get("lastSeen")
-        if type(first) is not int or type(last) is not int or not 0 < first <= last:
+        if any(t is not None and (type(t) is not int or t <= 0) for t in (first, last)):
+            raise ValueError(f"Vol {i} : horodatage invalide")
+        if first is not None and last is not None and first > last:
             raise ValueError(f"Vol {i} : horodatage invalide")
         if not isinstance(row.get("icao24"), str) or not re.fullmatch(
             "[a-fA-F0-9]{6}", row["icao24"]
@@ -53,10 +57,22 @@ def validate(path, day, content):
         if row.get("callsign") is not None and not isinstance(row["callsign"], str):
             raise ValueError(f"Vol {i} : indicatif invalide")
         event = last if direction == "arrival" else first
-        outside += int(not begin <= event < begin + 86400)
-        # Identité du relevé brut, indépendante du fichier et de l'heure d'export.
+        outside += int(event is not None and not begin <= event < begin + 86400)
+        # L'identité ne dépend ni du nom du fichier ni de l'heure d'export.
         payload = json.dumps([key, row], sort_keys=True, allow_nan=False).encode()
-        unique[hashlib.sha256(payload).hexdigest()] = row
+        uid = hashlib.sha256(payload).hexdigest()
+        if first is None or last is None:
+            if uid in rejected_ids:
+                raise ValueError("Doublon en quarantaine")
+            rejected_ids.add(uid)
+            missing = [k for k in ("firstSeen", "lastSeen") if row.get(k) is None]
+            quarantine.append({"index": i, "missing": missing})
+            continue
+        unique[uid] = row
+    if not unique:
+        raise ValueError("Aucune observation exploitable")
+    if quarantine and (outside or len(unique) + len(quarantine) != len(rows)):
+        raise ValueError("Doublon ou hors journée")
     digest = hashlib.sha256(content).hexdigest()
     info = dict(
         **key,
@@ -66,6 +82,7 @@ def validate(path, day, content):
         params=doc["params"],
         records=len(rows),
         unique_records=len(unique),
+        quarantine=quarantine,
         outside_day=outside,
     )
     return info, unique
@@ -111,7 +128,10 @@ def load(db, info, unique):
             {"$setOnInsert": {**info, "observation_ids": list(unique), "imported_at": now}},
             upsert=True,
         )
-        tracker.success(run, extracted=len(unique), inserted=len(docs), modified=0, stored=stored)
+        if info["quarantine"]:
+            tracker.partial(run, stored, len(docs), len(info["quarantine"]))
+        else:
+            tracker.success(run, extracted=len(unique), inserted=len(docs), modified=0, stored=stored)
         return len(docs)
     except Exception as error:
         tracker.fail(run, error)
@@ -145,6 +165,8 @@ def process(path, day, db):
     print(
         f"{info['direction']} | lignes={info['records']} | uniques={len(unique)} | hors_jour={info['outside_day']} | sha256={info['file_sha256']}"
     )
+    if info["quarantine"]:
+        print(f"PARTIAL | en quarantaine={len(info['quarantine'])}")
     if db is not None:
         inserted = load(db, info, unique)
         print(f"{db.name} | insérés={inserted} | existants={len(unique) - inserted}")

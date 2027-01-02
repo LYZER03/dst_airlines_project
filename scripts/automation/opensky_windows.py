@@ -47,9 +47,12 @@ def transfer(path):
     subprocess.run(["scp", *OPTIONS, str(path), remote], check=True, timeout=120,
                    stdin=subprocess.DEVNULL)
     result = ssh(f" --receive {path.name} {digest}")
-    if not result.splitlines() or not result.splitlines()[-1].startswith(f"OK {path.name} "):
+    line = result.splitlines()[-1] if result else ""
+    ack = re.fullmatch(rf"OK {re.escape(path.name)} [1-9][0-9]*( PARTIAL=[1-9][0-9]*)?", line)
+    if not ack:
         raise RuntimeError("Réception non confirmée")
-    LOGGER.info("%s", result.splitlines()[-1])
+    LOGGER.info("%s", line)
+    return bool(ack[1])
 
 
 def reserve(path, key):
@@ -72,9 +75,11 @@ def sync(tasks, folder, execute=False, limit=BUDGET):
     auth = OpenSkyAuth()
     failed = 0
     completed = 0
+    partial = 0
+    deferred = 0
     cooldown = folder / "quota.until"
     attempted = 0
-    for day, side, status in tasks:
+    for index, (day, side, status) in enumerate(tasks):
         parsed = date.fromisoformat(day)
         if str(parsed) != day or parsed >= datetime.now(UTC).date() or side not in FIELDS:
             raise ValueError("Plan incorrect")
@@ -86,6 +91,7 @@ def sync(tasks, folder, execute=False, limit=BUDGET):
             failed += 1
             continue
         if attempted >= limit:
+            deferred += len(tasks) - index
             LOGGER.info("Limite atteinte, suite au prochain passage")
             break
         if paths:
@@ -101,8 +107,8 @@ def sync(tasks, folder, execute=False, limit=BUDGET):
                 failed += 1
                 continue
             if not reserve(folder / "requests-24h.log", f"{day}/{side}"):
-                LOGGER.warning("Collecte différée par le budget ou le délai de reprise")
-                failed += 1
+                LOGGER.info("Collecte différée par le budget ou le délai de reprise")
+                deferred += 1
                 continue
             attempted += 1
             try:
@@ -117,15 +123,19 @@ def sync(tasks, folder, execute=False, limit=BUDGET):
                 continue
             path = save(document, folder)
         try:
-            transfer(path)
+            is_partial = transfer(path)
         except subprocess.CalledProcessError as error:
             if error.returncode == 255 or error.cmd[0] == "scp":
                 raise
             LOGGER.error("Import distant refusé pour %s %s", day, side)
             failed += 1
             continue
-        completed += 1
-    LOGGER.info("Plan=%d confirmés=%d à revoir=%d", len(tasks), completed, failed)
+        if is_partial:
+            partial += 1
+        else:
+            completed += 1
+    LOGGER.info("Plan=%d confirmés=%d partiels=%d différés=%d erreurs=%d",
+                len(tasks), completed, partial, deferred, failed)
     return int(bool(failed))
 
 

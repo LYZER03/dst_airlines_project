@@ -44,11 +44,13 @@ def state(log, manifests, ids, now):
             return "conflict"
         if ids - expected:
             return "conflict"
-        if (ids == expected and log and log["status"] == "SUCCESS"
+        rejected = len(manifests[0].get("quarantine", []))
+        if (ids == expected and log and log["status"] == ("PARTIAL" if rejected else "SUCCESS")
+                and log.get("rejected_records", 0) == rejected
                 and log.get("stored_records") == len(ids)):
             return "done"
         return "repair"
-    if ids or (log and log["status"] == "SUCCESS"):
+    if ids or (log and log["status"] in ("SUCCESS", "PARTIAL")):
         return "repair"
     return "missing"
 
@@ -90,7 +92,8 @@ def accept(db, name, digest, content, now):
     day, side = match.groups()
     pair = day, side
     info, rows = validate(Path(name), date.fromisoformat(day), content)
-    require(not info["outside_day"] and len(rows) == info["records"], "Doublon ou hors journée")
+    rejected = len(info["quarantine"])
+    require(not info["outside_day"] and len(rows) + rejected == info["records"], "Doublon ou hors journée")
     require(db.bronze_schedules.find_one({**AF, "target_date_str": day}, {"_id": 1})
             and date.fromisoformat(day) < now.date(), "Date AF-KLM non éligible")
     scope = dict(SKY, target_date_str=day, direction=side)
@@ -106,11 +109,11 @@ def accept(db, name, digest, content, now):
     if status == "repair" and not manifests:
         require(not db.bronze_opensky.find_one({**scope, "file_sha256": {"$ne": digest}}),
                 "Reprise avec un autre fichier")
-        require(ids or not log or log["status"] != "SUCCESS", "Succès sans preuve")
+        require(ids or not log or log["status"] not in ("SUCCESS", "PARTIAL"), "Import sans preuve")
     if status != "done":
         load(db, info, rows)
     require(not plan(db, now, pair), "Contrôle après import en échec")
-    return len(rows)
+    return len(rows), rejected
 
 
 def receive(db, name, digest):
@@ -128,10 +131,11 @@ def receive(db, name, digest):
     require(not pending.is_symlink() and (not pending.exists() or pending.read_bytes() == content),
             "Conflit de reprise")
     path.replace(pending)
-    count = accept(db, name, digest, content, datetime.now(UTC))
+    count, rejected = accept(db, name, digest, content, datetime.now(UTC))
     archive(pending, dest.parent, content)
     require(dest.read_bytes() == content, "Archive incorrecte")
-    print("OK", name, count)
+    suffix = f" PARTIAL={rejected}" if rejected else ""
+    print(f"OK {name} {count}{suffix}")
 
 
 def main():
