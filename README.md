@@ -18,6 +18,9 @@ Pour connecter le site aux API, suivre le [guide de routage](apps/web/API.md).
 Le tableau de bord Dash utilise encore la table historique `gold_ml_features` ou des données de démonstration.
 Le [guide ML](ml/README.md) distingue ce parcours des modèles V2 suivis dans MLflow.
 
+**Sur la VM** · [Vérifier les services et diagnostiquer une panne](docs/maintenance-vm.md)
+avec les commandes de l’équipe, sans redémarrage.
+
 ## Lancer la carte
 
 Avec Node.js 22.18 ou supérieur, depuis la racine du dépôt, ouvrir un terminal dédié.
