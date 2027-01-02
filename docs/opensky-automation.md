@@ -30,6 +30,20 @@ Aucun identifiant OpenSky ne transite vers AWS. Le cron AF-KLM et météo reste 
   et le manifeste avant de compléter les observations. Un conflit nécessite une revue.
   Un candidat unique de rapprochement ne prouve pas l'identité d'un vol.
 
+## Lire le bilan Windows
+
+- **Confirmés** regroupe les imports complets.
+- **Partiels** indique que certaines observations ont été mises en quarantaine.
+  Le journal MongoDB indique `PARTIAL`. L’audit Airflow signale `import_partiel`
+  et Silver exclut cette direction. Un lot partiel cohérent et archivé ne sera
+  pas demandé à nouveau. Si des observations manquent, la reprise reste possible.
+- **Différés** compte les reports liés au budget local, au délai entre tentatives
+  ou à la limite du passage. Attendre la prochaine exécution.
+- **Erreurs** compte les échecs à examiner. Un report local ou un import partiel
+  seul ne provoque plus de code 1. Les erreurs fournisseur restent signalées.
+
+Voir le [guide d’import](opensky-import.md) pour retrouver une ligne en quarantaine.
+
 ## Mise en service après validation
 
 Prévoir un accord distinct pour la fusion, le déploiement et l'activation.

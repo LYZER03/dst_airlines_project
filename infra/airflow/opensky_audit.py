@@ -15,7 +15,7 @@ def check_pair(db, root: Path, day: str, side: str) -> str:
     manifests = list(db.opensky_imports.find(scope))
     if len(logs) > 1 or len(manifests) > 1:
         return "doublon"
-    if not logs or logs[0].get("status") != "SUCCESS":
+    if not logs or logs[0].get("status") not in ("SUCCESS", "PARTIAL"):
         return "journal_absent_ou_incomplet"
     if not manifests:
         return "manifeste_absent"
@@ -50,6 +50,8 @@ def check_pair(db, root: Path, day: str, side: str) -> str:
     if pending.exists() and any(p.name.startswith(prefix) and p.name.endswith(".json")
                                 for p in pending.iterdir()):
         return "reprise_en_attente"
+    if logs[0]["status"] == "PARTIAL" or item.get("quarantine"):
+        return "import_partiel"
     return "ok"
 
 

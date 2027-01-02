@@ -43,6 +43,7 @@ def read_observations(db, required):
             continue
         if (
             log.get("status") == "SUCCESS"
+            and not manifest.get("quarantine")
             and log.get("stored_records") == len(docs) == len(ids)
             and ids == {doc["_id"] for doc in docs}
         ):

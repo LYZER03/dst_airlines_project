@@ -2,6 +2,21 @@
 
 Depuis la racine du dépôt, sur la VM, avec le venv du projet. Attendre la fin du transfert SCP. Vérifier les SHA-256 côté Windows et côté Ubuntu avant le lancement. Le simulateur affiche les empreintes calculées, sans les comparer automatiquement aux originaux.
 
+## Vérifier un import partiel
+
+Si une observation manque de `firstSeen` ou de `lastSeen`, le chargeur la met
+en quarantaine sans inventer d’heure. Il importe les lignes exploitables
+dans Bronze et conserve le fichier brut intégral dans `processed` après archivage.
+Les autres contrôles restent actifs. Un fichier sans observation exploitable est refusé.
+
+1. Rechercher la date et la direction dans `ingestion_logs`. Pour un lot
+   `PARTIAL`, vérifier que `stored_records + rejected_records = extracted_records`.
+2. Dans `opensky_imports`, retrouver le manifeste par son empreinte SHA-256.
+   Vérifier cette empreinte sur le fichier avant de consulter les rejets.
+3. Dans `quarantine`, chaque entrée donne le champ absent et l’indice dans
+   `raw_data`, en partant de zéro. Par exemple, 711 désigne la 712e observation.
+   L’original reste la seule copie brute de référence. Ne pas le modifier.
+
 ## Simulation
 
 ```bash
